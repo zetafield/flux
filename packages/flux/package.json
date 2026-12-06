@@ -1,7 +1,7 @@
 {
   "name": "@zetafield/flux",
   "version": "0.2.0",
-  "description": "A minimalistic static site generator that makes building websites fun again. Perfect for learning web fundamentals.",
+  "description": "The native web, powered by Vite. Write Markdown and HTML; Flux turns them into pages and Vite does the rest.",
   "type": "module",
   "main": "src/plugin.mjs",
   "types": "src/types.d.ts",

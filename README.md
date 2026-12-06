@@ -1,16 +1,16 @@
-# Flux - A Minimalistic Static Site Generator
+# Flux
 
-Flux is a minimalistic static site generator for building websites with modern tooling.
+**The native web, powered by [Vite](https://vite.dev).**
 
-Build sites using HTML, CSS, and JavaScript. Start with a single HTML file, add CSS for styling, and include JavaScript for interactivity. Flux handles the build process while you focus on creating.
+Write Markdown and HTML. Flux turns them into pages; Vite does the rest.
 
-For blogs and portfolios, create reusable layouts and write content in Markdown. This approach helps you learn web development fundamentals while building real websites.
+- **HTML-first.** Every page is a real HTML file. No components, no hydration, no client JavaScript from Flux.
+- **Content-ready.** Markdown, layouts, collections and data, with no setup.
+- **Transparent.** What you write is what ships. No hidden steps, and errors are loud.
 
-Flux encourages vanilla JavaScript over complex frameworks. If you need more advanced features, consider tools like [Astro](https://astro.build/).
+Flux is a content layer for Vite, not another web framework. See [PRINCIPLES.md](./PRINCIPLES.md) for what that means in practice. If you need components or client-side rendering, use a framework like [Astro](https://astro.build/).
 
-Flux is built on [Vite](http://vite.dev) for fast development and optimized builds.
-
-Output is static files that deploy anywhere - GitHub Pages, Netlify, Vercel, Cloudflare Pages, AWS S3, or any VPS.
+Output is static files that deploy anywhere: GitHub Pages, Netlify, Vercel, Cloudflare Pages, AWS S3, or any VPS.
 
 ## Getting Started
 
