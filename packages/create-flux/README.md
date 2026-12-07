@@ -1,6 +1,6 @@
 # @zetafield/create-flux
 
-Interactive scaffolding tool for creating new Flux static sites.
+Create a new [Flux](https://flux.zetafield.com) site from a starter template. The native web, powered by Vite.
 
 ## Usage
 

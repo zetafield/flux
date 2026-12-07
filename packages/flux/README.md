@@ -1,6 +1,8 @@
 # @zetafield/flux
 
-A minimalistic static site generator that makes building websites fun again.
+The native web, powered by Vite.
+
+Write Markdown and HTML. Flux turns them into pages; Vite does the rest.
 
 ## Quick Start
 

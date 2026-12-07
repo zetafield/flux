@@ -1,7 +1,7 @@
 {
   "name": "Flux",
-  "title": "Flux - A minimalistic static site generator",
-  "description": "Flux is a minimal Vite-powered, LiquidJS-based, zero-JS static site generator designed for learning and simplicity.",
+  "title": "Flux - The native web, powered by Vite",
+  "description": "Write Markdown and HTML. Flux turns them into pages; Vite does the rest. HTML-first, content-ready and transparent.",
   "url": "https://flux.zetafield.com",
   "github": "https://github.com/zetafield/flux"
 }
