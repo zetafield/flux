@@ -1,5 +1,11 @@
 # @zetafield/create-flux
 
+## 0.3.0
+
+### Minor Changes
+
+- 829b43f: create-flux needs Node.js 22.12 or higher, and new sites get Vite `^8.4.0`, the version Flux 0.8 needs.
+
 ## 0.2.3
 
 ### Patch Changes
