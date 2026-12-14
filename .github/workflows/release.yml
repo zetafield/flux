@@ -67,9 +67,14 @@ jobs:
 
       - name: Create Release Pull Request or Publish to npm
         id: changesets
-        uses: changesets/action@v2
+        # v1 matches Changesets CLI v2 (v2 of the action needs CLI v3). With no
+        # NPM_TOKEN set, it publishes with npm trusted publishing (OIDC).
+        uses: changesets/action@v1
         with:
-          publish-script: pnpm changeset publish
-          pr-title: "Release new versions"
-          commit-message: "Release new versions"
-          create-github-releases: true
+          publish: pnpm changeset publish
+          title: "Release new versions"
+          commit: "Release new versions"
+          setupGitUser: true
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
