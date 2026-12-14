@@ -110,7 +110,7 @@ JSON files in `_data/` become `data`. Folders become nested objects:
 
 The current page: everything in its frontmatter, plus:
 
-- `{{ page.url }}`: its URL, like `/blog/my-post`
+- `{{ page.url }}`: its URL, like `/blog/my-post`. With Vite's `base`, it includes the base: `/docs/blog/my-post`. See [Sites in a Folder](/deploy#sites-in-a-folder).
 - `{{ page.date }}`: its date, from the frontmatter or the filename
 - `{{ page.inputPath }}`: its file, like `blog/2025-08-15-my-post.md`
 

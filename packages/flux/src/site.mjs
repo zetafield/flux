@@ -12,7 +12,19 @@ const RESERVED_COLLECTIONS = new Set(["all", "root"]);
  * collections and the global data. Rendering reads from this model and never
  * touches the file system for other pages.
  */
-export async function scanSite({ root, publicDir, outDir, drafts = false, ignore = [] }) {
+/**
+ * @param {object} options
+ * @param {string} [options.base] Where the site lives, like "/docs/". Page URLs
+ *   in templates include it; routing uses URLs without it.
+ */
+export async function scanSite({
+  root,
+  publicDir,
+  outDir,
+  base = "/",
+  drafts = false,
+  ignore = [],
+}) {
   const files = await fg(["**/*.{md,html}"], {
     cwd: root,
     ignore: [
@@ -33,7 +45,7 @@ export async function scanSite({ root, publicDir, outDir, drafts = false, ignore
     const isDraft = path.posix.basename(inputPath).startsWith("_");
     if (isDraft && !drafts) continue;
 
-    const page = await readPage(root, inputPath);
+    const page = await readPage(root, inputPath, base);
     const existing = byUrl.get(page.url);
     if (existing) {
       throw new FluxError(
@@ -53,7 +65,7 @@ export async function scanSite({ root, publicDir, outDir, drafts = false, ignore
   };
 }
 
-async function readPage(root, inputPath) {
+async function readPage(root, inputPath, base) {
   const file = path.join(root, inputPath);
   const raw = await fs.readFile(file, "utf8");
 
@@ -88,7 +100,7 @@ async function readPage(root, inputPath) {
     body: parsed.content,
     // Lines before the body (the frontmatter), so errors can give file line numbers.
     bodyOffset: raw.slice(0, raw.length - parsed.content.length).split("\n").length - 1,
-    data: { ...parsed.data, url, date, inputPath },
+    data: { ...parsed.data, url: base.slice(0, -1) + url, date, inputPath },
   };
 }
 

@@ -79,6 +79,8 @@ jobs:
 
 In the repository's settings, set the Pages source to **GitHub Actions**.
 
+Unless you use a custom domain, a project's site lives in a folder, like `https://you.github.io/my-site/`. See [Sites in a Folder](#sites-in-a-folder).
+
 ### Your Own Server
 
 Copy `dist/` to your server:
@@ -99,6 +101,21 @@ location / {
   try_files $uri $uri.html $uri/ =404;
 }
 ```
+
+## Sites in a Folder
+
+When the site lives in a folder of its domain, like `/docs/`, set Vite's [`base`](https://vite.dev/config/shared-options.html#base):
+
+```js
+export default defineConfig({
+  base: "/docs/",
+  plugins: [flux()],
+});
+```
+
+Vite adds the folder to your CSS, scripts and images, and serves the site at `/docs/` in development too. Flux adds it to page URLs: `{{ page.url }}` and `{{ post.url }}` give `/docs/blog/my-post`.
+
+Vite doesn't change links you write yourself, such as `[About](/about)` in Markdown or URLs in `_data`. Write them with the folder: `[About](/docs/about)`.
 
 ## Custom Domains
 
