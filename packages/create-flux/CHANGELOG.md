@@ -1,5 +1,11 @@
 # @zetafield/create-flux
 
+## 0.3.1
+
+### Patch Changes
+
+- 7f4c21a: The starters' links work when the site is in a folder. The navigation, the blog's back link and the demo post's home link start with `%BASE_URL%`, which Vite replaces with `base`, so setting `base: "/docs/"` no longer breaks them.
+
 ## 0.3.0
 
 ### Minor Changes
