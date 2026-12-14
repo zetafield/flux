@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Feed } from "feed";
 import markedFootnote from "marked-footnote";
-import { build, createServer, version as viteVersion } from "vite";
+import { build, createServer } from "vite";
 import { flux } from "../src/index.mjs";
 
 const fixture = fileURLToPath(new URL("./fixtures/site", import.meta.url));
@@ -211,7 +211,7 @@ describe("build", () => {
           if (event.code !== "END" && event.code !== "ERROR") return;
           clearTimeout(timer);
           watcher.off("event", onEvent);
-          resolve(event.code === "ERROR" ? (event.error.errors?.[0] ?? event.error) : null);
+          resolve(event.code === "ERROR" ? event.error.errors[0] : null);
         };
         watcher.on("event", onEvent);
       });
@@ -236,11 +236,9 @@ describe("build", () => {
       assert.match(await read(root, "index.html"), /A B Two/, "the new post is in its collection");
       await change("new.md", "# New");
       assert.match(await read(root, "new.html"), /New/);
-      // Vite 7 stops building a removed page; Vite 8 keeps its first entries,
-      // so Flux says to restart.
+      // Vite keeps building its first entries, so Flux says to restart.
       const error = await change("about.md", null);
-      if (error)
-        assert.match(error.message, /about\.html was removed\. Restart vite build --watch/);
+      assert.match(error?.message, /about\.html was removed\. Restart vite build --watch/);
     } finally {
       await watcher.close();
     }
@@ -527,23 +525,29 @@ describe("errors are loud", () => {
       /Layout "missing" not found[\s\S]*in index\.md/,
     ));
 
-  test("an input in the Vite config, named as the Vite version calls it", async () => {
+  test("an input in the Vite config", async () => {
     const root = await site({ "index.md": "# Home", "other.html": "<p>Other</p>" });
-    const option = viteVersion.startsWith("7.") ? "rollupOptions" : "rolldownOptions";
     const input = path.join(root, "other.html");
-    await assert.rejects(buildSite(root, {}, { build: { [option]: { input } } }), (error) => {
-      const message = error.message ?? error.errors?.[0]?.message;
-      assert.match(message, new RegExp(`Flux sets build\\.${option}\\.input from your content`));
-      return true;
-    });
+    for (const config of [
+      { input },
+      { build: { rolldownOptions: { input } } },
+      { build: { rollupOptions: { input } } },
+    ]) {
+      await assert.rejects(buildSite(root, {}, config), (error) => {
+        assert.match(
+          error.message,
+          /Flux makes the build's entries from your content\. Remove input \(or build\.rolldownOptions\.input\)/,
+        );
+        return true;
+      });
+    }
   });
 
   test("build errors point to the content file, not the generated HTML", async () => {
     const root = await site({ "about.md": "---\nlayout: missing\n---\nHi" });
     await assert.rejects(buildSite(root), (error) => {
-      // Vite 8 wraps build errors in an aggregate with an errors list.
-      const id = error.id ?? error.errors?.[0]?.id;
-      assert.equal(id, path.join(root, "about.md"));
+      // Vite wraps build errors in an aggregate with an errors list.
+      assert.equal(error.errors[0].id, path.join(root, "about.md"));
       return true;
     });
   });

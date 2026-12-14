@@ -16,7 +16,7 @@ const templatesDir = path.resolve(__dirname, "../templates");
 const TEMPLATES = ["empty", "minimal", "blog"];
 
 // Keep in step with the vite and shiki ranges in @zetafield/flux's peerDependencies.
-const VITE_VERSION = "^8.0.0";
+const VITE_VERSION = "^8.4.0";
 const SHIKI_VERSION = "^4.0.0";
 
 // Extra devDependencies by template. The blog template highlights code, which needs Shiki.

@@ -2,6 +2,18 @@
 title: Upgrading
 ---
 
+## From 0.7 to 0.8
+
+Flux 0.8 needs Vite 8.4 or higher and Node.js 22.12 or higher. Vite 7 and Node.js 20 are no longer supported. Node.js 20 reached its end of life in April 2026.
+
+Upgrade Vite and Flux together:
+
+```bash
+npm install --save-dev vite@^8.4.0 @zetafield/flux@^0.8.0
+```
+
+Your content, layouts, data and Flux options stay as they are. If your `vite.config.js` has other plugins, check that they support Vite 8. For changes in Vite itself, see [Vite's migration guide](https://vite.dev/guide/migration).
+
 ## From 0.3 to 0.4
 
 Code highlighting now needs [Shiki](https://shiki.style/) installed in your project. Flux no longer installs it for everyone, which makes installs about 20 MB smaller for sites that don't highlight code.
