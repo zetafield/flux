@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { FluxError } from "./errors.mjs";
 import { createRenderer, TEMPLATE_DIRS } from "./render.mjs";
@@ -74,6 +75,7 @@ export function flux(options = {}) {
     configResolved(resolved) {
       config = resolved;
       root = resolved.root;
+      rejectOldConfig(root);
     },
 
     // Build: every page becomes an HTML entry. The HTML exists only in
@@ -160,6 +162,19 @@ export function flux(options = {}) {
       return [];
     },
   };
+}
+
+/** flux.config.js was the CLI's config file. Its options would now be ignored. */
+function rejectOldConfig(root) {
+  for (const name of ["flux.config.js", "flux.config.mjs"]) {
+    if (existsSync(path.join(root, name))) {
+      throw new FluxError(
+        `${name} is no longer used. Move its options into vite.config.js: ` +
+          `flux({ markdown: { ... } }) for Flux, and the rest of the "vite" key at the top level. ` +
+          `Then delete ${name}.`,
+      );
+    }
+  }
 }
 
 function pathnameOf(requestUrl) {

@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build, createServer } from "vite";
-import { flux } from "../src/next/index.mjs";
+import { flux } from "../src/index.mjs";
 
 const fixture = fileURLToPath(new URL("./fixtures/site", import.meta.url));
 const tempDirs = [];
@@ -192,6 +192,12 @@ describe("errors are loud", () => {
     fails({ "index.md": "---\ndate: someday\n---\nHi" }, /Invalid date "someday"/));
 
   test("no pages", () => fails({ "README.md": "# Only a readme" }, /No pages found/));
+
+  test("an old flux.config.js, whose options would be ignored", () =>
+    fails(
+      { "index.md": "Hi", "flux.config.js": "export default {}" },
+      /flux\.config\.js is no longer used\. Move its options into vite\.config\.js/,
+    ));
 });
 
 describe("dev server", () => {

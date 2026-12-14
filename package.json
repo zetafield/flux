@@ -5,7 +5,6 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "build": "pnpm -r build",
-    "dev": "pnpm --filter @zetafield/flux dev",
     "test": "pnpm -r test",
     "changeset": "changeset",
     "changeset:version": "changeset version",
