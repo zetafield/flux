@@ -1,16 +1,40 @@
 ---
-title: Upgrading from 0.2
+title: Upgrading
 ---
+
+## From 0.3 to 0.4
+
+Code highlighting now needs [Shiki](https://shiki.style/) installed in your project. Flux no longer installs it for everyone, which makes installs about 20 MB smaller for sites that don't highlight code.
+
+If your `vite.config.js` has `markdown: { highlight: true }`, install Shiki:
+
+```bash
+npm install --save-dev shiki
+```
+
+Without it, Flux stops and tells you to install it.
+
+Shiki 4 also gives italic, bold and underline in the light theme as CSS variables, where Shiki 1 wrote them directly. If your light theme uses italic comments or bold keywords, add this to your CSS to keep them:
+
+```css
+.shiki span {
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
+}
+```
+
+## From 0.2 to 0.3
 
 Flux 0.3 is a [Vite](https://vite.dev) plugin. The `flux` command and `flux.config.js` are gone: you add `flux()` to `vite.config.js` and use Vite's own commands. Your content, layouts and data stay as they are.
 
-## 1. Install Vite and the New Flux
+### 1. Install Vite and the New Flux
 
 ```bash
 npm install --save-dev vite @zetafield/flux@latest
 ```
 
-## 2. Update the Scripts
+### 2. Update the Scripts
 
 In `package.json`:
 
@@ -24,7 +48,7 @@ In `package.json`:
 }
 ```
 
-## 3. Move `flux.config.js` to `vite.config.js`
+### 3. Move `flux.config.js` to `vite.config.js`
 
 Flux's options go into `flux()`. Whatever was under the `vite` key moves to the top level.
 
@@ -56,7 +80,7 @@ export default defineConfig({
 
 Then delete `flux.config.js`. Until you do, Flux stops with a message, so options are never ignored without you knowing.
 
-## 4. Check the Output Folder and Ports
+### 4. Check the Output Folder and Ports
 
 The build now goes to Vite's `dist/` instead of `_site/`. Either update your host's output directory setting, or keep `_site`:
 
@@ -71,7 +95,7 @@ In `.gitignore`, replace `_site` and `_temp` with `dist`.
 
 The dev server now runs at `http://localhost:5173` and the preview at `http://localhost:4173`. To keep the old ports, set `server.port: 3589` and `preview.port: 4589`.
 
-## 5. Drafts
+### 5. Drafts
 
 `flux dev --draft` is now an option:
 
@@ -81,32 +105,32 @@ flux({ drafts: process.env.DRAFTS === "1" });
 
 Preview drafts with `DRAFTS=1 npm run dev`.
 
-## What Else Changed
+### What Else Changed
 
-### URLs of dated posts in folders
+#### URLs of dated posts in folders
 
 Date prefixes are now removed in every folder, not only at the root. `blog/2025-08-15-welcome.md` moves from `/blog/2025-08-15-welcome` to `/blog/welcome`. If people link to the old URLs, add redirects on your host.
 
-### Dates
+#### Dates
 
 - `page.date` is now always a date, so `{{ page.date }}` prints a long date string. Format it with the `date` filter: `{{ page.date | date: '%B %d, %Y' }}`.
 - A `date` in the frontmatter now overrides the date in the filename.
 
-### Pages
+#### Pages
 
 - `README.md` at the root of the project is no longer a page.
 - HTML files in `public/` are no longer pages. They are copied as-is.
 - A folder's own index page, like `blog/index.md`, is no longer part of `collections.blog`.
 
-### Data
+#### Data
 
 Files in folders under `_data/` become nested objects: `_data/blog/authors.json` is `data.blog.authors`, not `data["blog.authors"]`.
 
-### Templates
+#### Templates
 
 `page.url` is now available in templates, so checks like `{% if page.url == item.url %}` work.
 
-### Errors
+#### Errors
 
 Some mistakes that used to be ignored now stop the build and name the file:
 
@@ -115,6 +139,6 @@ Some mistakes that used to be ignored now stop the build and name the file:
 - Two files with the same URL
 - Invalid JSON in `_data/` or an invalid date
 
-### Assets
+#### Assets
 
 Every stylesheet, script and image a page refers to is now processed by Vite, wherever it lives, not only files in `assets/`. Built assets go to `dist/assets/` with hashed names.

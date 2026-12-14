@@ -127,6 +127,8 @@ export default defineConfig({
 });
 ```
 
+Code highlighting uses [Shiki](https://shiki.style/), which you install only if you use it: `npm install --save-dev shiki`.
+
 ## Deployment
 
 `npm run build` writes static files to `dist/`. Deploy them anywhere: Netlify, Vercel, Cloudflare Pages, GitHub Pages or your own server.
@@ -142,7 +144,7 @@ export default defineConfig({
 - [Quick Start](https://flux.zetafield.com/quick-start)
 - [Core Concepts](https://flux.zetafield.com/concepts)
 - [Deploy Your Site](https://flux.zetafield.com/deploy)
-- [Upgrading from 0.2](https://flux.zetafield.com/upgrading)
+- [Upgrading](https://flux.zetafield.com/upgrading)
 
 ## Contributing
 

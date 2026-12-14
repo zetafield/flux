@@ -96,4 +96,4 @@ The same steps add Flux to an existing Vite project. Flux builds every page from
 2. Install dependencies with `npm install`
 3. Run `npm run dev`
 
-See [Quick Start](/quick-start) for a walkthrough. Upgrading a site made with Flux 0.2? See [Upgrading](/upgrading).
+See [Quick Start](/quick-start) for a walkthrough. Upgrading from an earlier version? See [Upgrading](/upgrading).
