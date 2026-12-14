@@ -44,6 +44,8 @@ Then run `vite`, `vite build` and `vite preview`.
 
 Code highlighting needs [Shiki](https://shiki.style/): `npm install --save-dev shiki`. Sites without it stay smaller.
 
+For feeds, sitemaps and other files made from your content, other plugins can read the site with `flux().api.getSite()`. See [Feeds, Sitemaps and Search](https://flux.zetafield.com/recipes).
+
 Upgrading from an earlier version? See [Upgrading](https://flux.zetafield.com/upgrading).
 
 ## Documentation

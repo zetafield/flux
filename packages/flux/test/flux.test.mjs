@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { Feed } from "feed";
 import markedFootnote from "marked-footnote";
 import { build, createServer } from "vite";
 import { flux } from "../src/index.mjs";
@@ -307,6 +308,139 @@ describe("build", () => {
     const drafts = await copyFixture();
     await buildSite(drafts, { drafts: true });
     assert.match(await read(drafts, "blog/_draft.html"), /Not published/);
+  });
+});
+
+describe("site API", () => {
+  const blog = {
+    "index.md": "# Home",
+    "about.md": "---\ntitle: About\n---\n# About",
+    "blog/2025-08-15-first.md": "---\ntitle: First\ntags: [a, b]\n---\n**One** at {{ page.url }}",
+    "blog/2025-08-20-second.md": "---\ntitle: Second\n---\nTwo",
+    "_data/site.json": '{ "title": "My Blog" }',
+    "_layouts/base.liquid": "<html><body>{{ content }}</body></html>",
+  };
+
+  /** Build with a plugin that calls getSite() in generateBundle. */
+  async function buildWith(files, viteConfig, generateBundle) {
+    const root = await site(files);
+    const fluxPlugin = flux();
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      ...viteConfig,
+      plugins: [
+        fluxPlugin,
+        {
+          name: "consumer",
+          apply: "build",
+          generateBundle(...args) {
+            return generateBundle.call(this, fluxPlugin.api, ...args);
+          },
+        },
+      ],
+    });
+    return root;
+  }
+
+  test("gives pages, collections and data, as templates see them", async () => {
+    let result;
+    await buildWith(blog, { base: "/docs/" }, async (api) => {
+      result = await api.getSite();
+    });
+    const { pages, collections, data } = result;
+
+    assert.deepEqual(
+      pages.map((page) => page.url),
+      ["/docs/about", "/docs/blog/first", "/docs/blog/second", "/docs/"],
+    );
+    assert.deepEqual(
+      collections.blog.map((post) => post.title),
+      ["Second", "First"],
+      "newest first",
+    );
+    const first = collections.blog[1];
+    assert.equal(first.inputPath, "blog/2025-08-15-first.md");
+    assert.deepEqual(first.tags, ["a", "b"]);
+    assert.ok(first.date instanceof Date);
+    assert.equal(data.site.title, "My Blog");
+
+    assert.equal(
+      await first.content(),
+      "<p><strong>One</strong> at /docs/blog/first</p>\n",
+      "no layout",
+    );
+    assert.equal(first.content(), first.content(), "rendered once");
+    assert.equal(JSON.stringify(first).includes("content"), false, "content() is not data");
+
+    assert.throws(() => {
+      first.title = "Changed";
+    }, TypeError);
+    assert.throws(() => {
+      first.tags.push("c");
+    }, TypeError);
+    assert.throws(() => {
+      data.site.title = "Changed";
+    }, TypeError);
+  });
+
+  test("an RSS feed with the feed library, as in the docs", async () => {
+    const siteUrl = "https://example.com";
+    const root = await buildWith(blog, {}, async function (api) {
+      const { collections, data } = await api.getSite();
+      const feed = new Feed({ title: data.site.title, id: siteUrl, link: siteUrl, copyright: "" });
+      for (const post of collections.blog.slice(0, 20)) {
+        feed.addItem({
+          title: post.title,
+          id: siteUrl + post.url,
+          link: siteUrl + post.url,
+          date: post.date,
+          content: await post.content(),
+        });
+      }
+      this.emitFile({ type: "asset", fileName: "feed.xml", source: feed.rss2() });
+    });
+
+    const xml = await read(root, "feed.xml");
+    assert.match(xml, /<title>My Blog<\/title>/);
+    assert.match(
+      xml,
+      /<link>https:\/\/example\.com\/blog\/second<\/link>[\s\S]*<link>https:\/\/example\.com\/blog\/first<\/link>/,
+    );
+    assert.match(xml, /<content:encoded><!\[CDATA\[<p><strong>One<\/strong> at \/blog\/first<\/p>/);
+  });
+
+  test("works with the dev server, and sees changes", async () => {
+    const root = await site(blog);
+    const fluxPlugin = flux();
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [fluxPlugin],
+      server: { host: "127.0.0.1", port: 0 },
+    });
+    try {
+      await server.listen();
+      const before = await fluxPlugin.api.getSite();
+      assert.equal(before.collections.blog.length, 2);
+      assert.equal(await fluxPlugin.api.getSite(), before, "the same view until something changes");
+
+      await writeFiles(root, { "blog/2025-09-01-third.md": "---\ntitle: Third\n---\nThree" });
+      let after = before;
+      for (let i = 0; i < 100 && after.collections.blog.length === 2; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        after = await fluxPlugin.api.getSite();
+      }
+      assert.equal(after.collections.blog[0].title, "Third");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("says when it is called too early", async () => {
+    await assert.rejects(flux().api.getSite(), /needs Vite's resolved config/);
   });
 });
 
