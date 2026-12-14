@@ -2,6 +2,7 @@
   "name": "@zetafield/flux-monorepo",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.34.9",
   "scripts": {
     "build": "pnpm -r build",
     "dev": "pnpm --filter @zetafield/flux dev",
@@ -22,5 +23,11 @@
     "prettier": "3.6.2",
     "prettier-plugin-css-singleline": "^0.1.2",
     "prettier-plugin-tailwindcss": "^0.6.14"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@tailwindcss/oxide",
+      "esbuild"
+    ]
   }
 }
