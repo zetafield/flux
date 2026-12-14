@@ -45,12 +45,13 @@ async function site(files) {
   return root;
 }
 
-function buildSite(root, options) {
+function buildSite(root, options, viteConfig = {}) {
   return build({
     root,
     configFile: false,
     logLevel: "silent",
     plugins: [flux(options)],
+    ...viteConfig,
   });
 }
 
@@ -140,6 +141,33 @@ describe("build", () => {
       await read(root, "code.html"),
       /class="shiki shiki-themes github-light github-dark"/,
     );
+  });
+
+  test("page URLs include Vite's base", async () => {
+    const files = {
+      "index.md":
+        '{% for post in collections.blog %}<a href="{{ post.url }}">{{ post.title }}</a>{% endfor %} {{ page.url }}',
+      "blog/post.md": "---\ntitle: Post\n---\n{{ page.url }}",
+    };
+    for (const [base, prefix] of [
+      ["/docs/", "/docs"],
+      ["https://example.com/docs/", "/docs"],
+      ["./", ""],
+    ]) {
+      const root = await site(files);
+      await buildSite(root, {}, { base });
+      const index = await read(root, "index.html");
+      assert.match(
+        index,
+        new RegExp(`<a href="${prefix}/blog/post">Post</a> ${prefix}/</p>`),
+        base,
+      );
+      assert.match(
+        await read(root, "blog/post.html"),
+        new RegExp(`<p>${prefix}/blog/post</p>`),
+        base,
+      );
+    }
   });
 
   test("gives headings GitHub-style ids, unique per page", async () => {

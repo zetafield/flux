@@ -28,6 +28,7 @@ export function flux(options = {}) {
         root,
         publicDir: config.publicDir,
         outDir: path.resolve(root, config.build.outDir),
+        base: pathBase(config.base),
         drafts: options.drafts,
         ignore: options.ignore,
       });
@@ -227,6 +228,17 @@ function rejectOldConfig(root) {
 }
 
 const REQUESTED_URL = Symbol("flux requested url");
+
+/**
+ * The path the site lives at, from Vite's base: "/docs/" stays "/docs/", a
+ * full URL gives its path, and a relative base ("./") gives "/", since page
+ * links can't be relative to every page at once.
+ */
+function pathBase(base) {
+  if (base.startsWith("/")) return base;
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(base)) return new URL(base).pathname;
+  return "/";
+}
 
 /** The URL without Vite's base (/docs/about → /about), or null if outside it. */
 function stripBase(url, base) {
