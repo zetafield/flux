@@ -140,7 +140,7 @@ Flux leaves these to established tools, and gives them your site. `flux().api.ge
 ## Requirements
 
 - Node.js 22.12 or higher
-- Vite 8.4 or higher
+- Vite 8.4 or a later 8.x version
 
 ## Documentation
 
