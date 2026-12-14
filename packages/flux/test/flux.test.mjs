@@ -27,7 +27,9 @@ async function copyFixture() {
 }
 
 async function tempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "flux-test-"));
+  // The real path: on macOS the temp folder is a link (/var to /private/var),
+  // and Vite resolves files by their real path.
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "flux-test-")));
   tempDirs.push(dir);
   return dir;
 }
@@ -141,6 +143,79 @@ describe("build", () => {
       await read(root, "code.html"),
       /class="shiki shiki-themes github-light github-dark"/,
     );
+  });
+
+  test("Windows line endings (CRLF)", async () => {
+    const page = [
+      "---",
+      "title: CRLF",
+      "---",
+      "# {{ page.title }}",
+      "",
+      "```liquid",
+      "{{ page.url }}",
+      "```",
+      "",
+      "Inline `{{ x }}` too.",
+    ].join("\r\n");
+    const root = await site({ "index.md": page });
+    await buildSite(root);
+    const html = await read(root, "index.html");
+    assert.match(html, /<h1 id="crlf">CRLF<\/h1>/);
+    assert.match(html, /<code class="language-liquid">\{\{ page.url \}\}\n<\/code>/);
+    assert.match(html, /<code>\{\{ x \}\}<\/code>/);
+  });
+
+  test("build watch mode rebuilds changed, new and removed pages", async () => {
+    const root = await site({
+      "index.md":
+        "{% for post in collections.blog %}{{ post.title }} {% endfor %}{{ data.site.name }}",
+      "about.md": "# About",
+      "blog/a.md": "---\ntitle: A\n---\nA",
+      "_data/site.json": '{ "name": "One" }',
+      "_layouts/base.liquid": "<html><body>{{ content }}</body></html>",
+    });
+    const watcher = await buildSite(root, {}, { build: { watch: {} } });
+    const built = () =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("no rebuild in 10s")), 10_000);
+        const onEvent = (event) => {
+          if (event.code !== "END" && event.code !== "ERROR") return;
+          clearTimeout(timer);
+          watcher.off("event", onEvent);
+          resolve(event.code === "ERROR" ? (event.error.errors?.[0] ?? event.error) : null);
+        };
+        watcher.on("event", onEvent);
+      });
+    const change = async (file, content) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const done = built();
+      if (content === null) await fs.rm(path.join(root, file));
+      else await writeFiles(root, { [file]: content });
+      return done;
+    };
+
+    try {
+      assert.equal(await built(), null);
+      await change("about.md", "# About v2");
+      assert.match(await read(root, "about.html"), /About v2/);
+      await change("_layouts/base.liquid", '<html><body class="v2">{{ content }}</body></html>');
+      assert.match(await read(root, "about.html"), /class="v2"/);
+      await change("_data/site.json", '{ "name": "Two" }');
+      assert.match(await read(root, "index.html"), /Two/);
+      await change("blog/b.md", "---\ntitle: B\n---\nB");
+      assert.match(await read(root, "blog/b.html"), /<p>B<\/p>/);
+      assert.match(await read(root, "index.html"), /A B Two/, "the new post is in its collection");
+      await change("new.md", "# New");
+      assert.match(await read(root, "new.html"), /New/);
+      // Vite 7 stops building a removed page; Vite 8 keeps its first entries,
+      // so Flux says to restart.
+      const error = await change("about.md", null);
+      if (error)
+        assert.match(error.message, /about\.html was removed\. Restart vite build --watch/);
+    } finally {
+      await watcher.close();
+    }
   });
 
   test("page URLs include Vite's base", async () => {
@@ -274,6 +349,12 @@ describe("errors are loud", () => {
 
   test("two files with the same URL", () =>
     fails({ "about.md": "a", "about.html": "b" }, /same URL \/about: about\.html and about\.md/));
+
+  test("a page and a public/ file with the same output", () =>
+    fails(
+      { "example.md": "# Example", "public/example.html": "<p>public</p>" },
+      /example\.md and public\/example\.html would both be example\.html/,
+    ));
 
   test("invalid JSON in _data", () =>
     fails(

@@ -28,7 +28,7 @@ Every page is a real HTML file. What Flux writes is HTML that a person can open,
 
 ## Content-ready
 
-Markdown, layouts, collections and data work with no setup. A new site needs no config file.
+Markdown, layouts, collections and data work with no setup. A new site needs no Flux-specific configuration: add `flux()` to Vite and start writing content.
 
 ## Transparent
 

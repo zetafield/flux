@@ -164,6 +164,8 @@ Files in `public/` are copied without changes:
 
 Use it for files that need their exact names.
 
+A page and a file in `public/` can't have the same output: if `example.md` and `public/example.html` both exist, Flux stops and names both.
+
 ## Configuration
 
 Flux's options go in `vite.config.js`. Everything else there is [Vite's configuration](https://vite.dev/config/):
@@ -243,6 +245,8 @@ The same pipeline runs for both, so a page that works in development works in pr
 - Every page is rendered once and handed to Vite
 - Vite bundles, minifies and hashes the assets
 - The output goes to `dist/`
+
+To rebuild `dist/` whenever something changes, run `vite build --watch`. Changed and new pages, layouts and data are rebuilt. With Vite 8, restart it after removing a page.
 
 ## Errors
 

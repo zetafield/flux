@@ -20,6 +20,8 @@ export function flux(options = {}) {
   let root;
   /** @type {Promise<{ site: any, render: Function }> | null} */
   let state = null;
+  /** The HTML entries the build started with. */
+  let inputs = new Set();
 
   function load() {
     if (state) return state;
@@ -68,9 +70,18 @@ export function flux(options = {}) {
     name: "flux",
     enforce: "pre",
 
-    config() {
+    config(userConfig) {
       // Pages are separate HTML files, not a single-page app.
-      return { appType: "mpa" };
+      const extra = { appType: "mpa" };
+      if (userConfig.build?.watch) {
+        // Flux watches page folders, so new pages are built. Vite 8 doesn't
+        // leave out the output folder, so writing it would start a new build.
+        const outDir = path.resolve(userConfig.root ?? ".", userConfig.build.outDir ?? "dist");
+        extra.build = {
+          watch: { exclude: [`${toPosix(outDir)}/**`, "**/node_modules/**", "**/.git/**"] },
+        };
+      }
+      return extra;
     },
 
     configResolved(resolved) {
@@ -92,14 +103,42 @@ export function flux(options = {}) {
       if (site.pages.length === 0) {
         throw new FluxError(`No pages found in ${root}. Add an index.md or index.html.`);
       }
-      return { ...rollupOptions, input: [...byFile.keys()] };
+      inputs = new Set(byFile.keys());
+      return { ...rollupOptions, input: [...inputs] };
+    },
+
+    // Build watch mode (vite build --watch): watch the content, which Vite
+    // doesn't see as modules, and rescan when it changes.
+    async buildStart() {
+      if (config.command !== "build" || !this.meta.watchMode) return;
+      const { site } = await load();
+      for (const page of site.pages) this.addWatchFile(page.file);
+      for (const dir of ["_data", ...TEMPLATE_DIRS]) {
+        const folder = path.join(root, dir);
+        if (existsSync(folder)) this.addWatchFile(folder);
+      }
+      // Page folders, for new pages.
+      for (const dir of new Set(site.pages.map((page) => path.dirname(page.file)))) {
+        this.addWatchFile(dir);
+      }
+      // Vite 7 asks for the entries again on each build; Vite 8 keeps the
+      // first ones. Add pages that are new since then.
+      for (const page of site.pages) {
+        const id = htmlId(page);
+        if (!inputs.has(id)) this.emitFile({ type: "chunk", id });
+      }
+    },
+
+    watchChange(id) {
+      if (isContent(id)) invalidate();
     },
 
     async resolveId(id, importer, resolveOptions) {
       if (config.command === "build") {
         if (!id.endsWith(".html")) return null;
         const { byFile } = await load();
-        return byFile.has(id) ? id : null;
+        // A removed page that is still an entry reaches load, which explains.
+        return byFile.has(id) || inputs.has(id) ? id : null;
       }
       // Dev: an inline <script type="module"> becomes a module named after its
       // page's HTML file. That file exists only in memory, so Vite treats the
@@ -121,7 +160,13 @@ export function flux(options = {}) {
       if (config.command !== "build" || !id.endsWith(".html")) return null;
       const { byFile, render } = await load();
       const page = byFile.get(id);
-      if (!page) return null;
+      if (!page) {
+        if (!inputs.has(id)) return null;
+        // Vite 8 keeps building the entries it started with.
+        throw new FluxError(
+          `The page for ${path.relative(root, id)} was removed. Restart vite build --watch to stop building it.`,
+        );
+      }
       try {
         return await render(page);
       } catch (error) {
@@ -245,6 +290,10 @@ function stripBase(url, base) {
   if (base === "/") return url;
   if (!url.startsWith(base)) return null;
   return url.slice(base.length - 1);
+}
+
+function toPosix(file) {
+  return file.split(path.sep).join("/");
 }
 
 function cleanUrl(url) {

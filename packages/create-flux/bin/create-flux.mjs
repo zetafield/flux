@@ -94,26 +94,105 @@ async function scaffold(targetDir, options) {
   }
 }
 
+/** The nearest pnpm workspace above dir, and its package folder patterns. */
+async function findWorkspace(startDir) {
+  let dir = path.dirname(startDir);
+  while (true) {
+    const file = path.join(dir, "pnpm-workspace.yaml");
+    if (await fse.pathExists(file)) {
+      return { root: dir, patterns: workspacePatterns(await fse.readFile(file, "utf8")) };
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+/** The entries of the packages: list in pnpm-workspace.yaml. */
+function workspacePatterns(yaml) {
+  const patterns = [];
+  let inPackages = false;
+  for (const line of yaml.split(/\r?\n/)) {
+    if (/^packages:\s*$/.test(line)) {
+      inPackages = true;
+    } else if (inPackages && /^\s+-\s/.test(line)) {
+      const pattern = line
+        .replace(/^\s+-\s+/, "")
+        .replace(/\s+#.*$/, "")
+        .trim()
+        .replace(/^(["'])(.*)\1$/, "$2");
+      if (!pattern.startsWith("!")) patterns.push(pattern);
+    } else if (/^\S/.test(line)) {
+      inPackages = false;
+    }
+  }
+  return patterns;
+}
+
+/** Folders matching a workspace pattern: "packages/*", "apps/**" or "website". */
+async function expandPattern(root, pattern) {
+  let dirs = [root];
+  for (const segment of pattern.replace(/\/+$/, "").split("/")) {
+    const next = [];
+    for (const dir of dirs) {
+      if (segment === "**") next.push(dir, ...(await subfolders(dir, true)));
+      else if (segment.includes("*")) {
+        const re = new RegExp(`^${segment.split("*").map(escapeRegExp).join("[^/]*")}$`);
+        next.push(...(await subfolders(dir, false)).filter((sub) => re.test(path.basename(sub))));
+      } else next.push(path.join(dir, segment));
+    }
+    dirs = next;
+  }
+  return dirs;
+}
+
+async function subfolders(dir, recursive) {
+  let entries;
+  try {
+    entries = await fse.readdir(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const found = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === "node_modules" || entry.name.startsWith(".")) {
+      continue;
+    }
+    const sub = path.join(dir, entry.name);
+    found.push(sub);
+    if (recursive) found.push(...(await subfolders(sub, true)));
+  }
+  return found;
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function workspaceHasPackage(startDir, name) {
+  const workspace = await findWorkspace(startDir);
+  if (!workspace) return false;
+  for (const pattern of workspace.patterns) {
+    for (const dir of await expandPattern(workspace.root, pattern)) {
+      try {
+        const pkg = JSON.parse(await fse.readFile(path.join(dir, "package.json"), "utf8"));
+        if (pkg.name === name) return true;
+      } catch {
+        // Not a package
+      }
+    }
+  }
+  return false;
+}
+
 async function createTemplateContent(dir, options) {
   const { template } = options;
   const name = path.basename(dir);
 
-  // Helper function for workspace detection
-  async function findWorkspaceRoot(startDir) {
-    let cur = startDir;
-    while (true) {
-      const candidate = path.join(cur, "pnpm-workspace.yaml");
-      if (await fse.pathExists(candidate)) return cur;
-      const next = path.dirname(cur);
-      if (next === cur) return null;
-      cur = next;
-    }
-  }
-
   // Common package.json creation
   async function createPackageJson() {
-    const workspaceRoot = await findWorkspaceRoot(dir);
-    const fluxVersion = workspaceRoot
+    // workspace:* only works in a workspace that has Flux in it, like Flux's own repo.
+    const fluxVersion = (await workspaceHasPackage(dir, "@zetafield/flux"))
       ? "workspace:*"
       : await resolveLatestVersion("@zetafield/flux");
 
