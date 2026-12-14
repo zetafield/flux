@@ -312,9 +312,17 @@ describe("dev server", () => {
     }
   });
 
-  test("accepts /about/, /about.html and /blog", async () => {
-    for (const url of ["/about/", "/about.html", "/blog"]) {
-      assert.equal((await get(url)).status, 200, url);
+  test("redirects other forms of a URL to the page's URL, as hosts do", async () => {
+    for (const [from, to] of [
+      ["/about/", "/about"],
+      ["/about.html", "/about"],
+      ["/blog", "/blog/"],
+      ["/blog/index.html", "/blog/"],
+      ["/blog?page=2", "/blog/?page=2"],
+    ]) {
+      const res = await fetch(new URL(from, base), { redirect: "manual" });
+      assert.equal(res.status, 302, from);
+      assert.equal(res.headers.get("location"), to, from);
     }
   });
 

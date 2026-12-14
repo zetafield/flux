@@ -141,6 +141,15 @@ export function flux(options = {}) {
           const page = findPage(site, pathname);
           if (!page) return next();
 
+          // /blog → /blog/, /about/ → /about, /about.html → /about: the page's own
+          // URL, as hosts do, so relative links resolve the same as in production.
+          // 302, not 301: browsers cache 301s per host, across projects on localhost.
+          if (pathname !== page.url) {
+            const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
+            res.writeHead(302, { Location: encodeURI(page.url) + query });
+            return res.end();
+          }
+
           const html = await server.transformIndexHtml(
             req.url,
             await render(page),
@@ -208,7 +217,7 @@ function withSourceFile(error, root) {
   return error;
 }
 
-/** /about, /about/ and /about.html all serve the page at /about. */
+/** /about, /about/ and /about.html all find the page at /about. */
 function findPage(site, pathname) {
   const candidates = [pathname];
   if (pathname.endsWith("/index.html")) candidates.push(pathname.slice(0, -10));

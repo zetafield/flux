@@ -25,6 +25,8 @@ These files are not pages:
 
 Two files can't share a URL. If `about.md` and `about.html` both exist, Flux stops and names both.
 
+In development, other forms of a page's URL redirect to it, as most hosts do: `/blog` goes to `/blog/`, and `/about/` and `/about.html` go to `/about`. Relative links then resolve the same way as in production.
+
 ## Templates and Layouts
 
 Templates use the [Liquid](https://liquidjs.com/) language. Flux looks for them in these folders, in this order:
