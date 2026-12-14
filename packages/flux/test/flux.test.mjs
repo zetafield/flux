@@ -328,6 +328,83 @@ describe("Shiki is optional", () => {
   });
 });
 
+for (const viteBase of ["/", "/docs/"]) {
+  describe(`dev server with Vite's features, base ${viteBase}`, () => {
+    let server;
+    let origin;
+    const url = (path) => viteBase.slice(0, -1) + path;
+    const get = async (path) => {
+      const res = await fetch(new URL(path, origin), { redirect: "manual" });
+      return { status: res.status, location: res.headers.get("location"), body: await res.text() };
+    };
+
+    before(async () => {
+      const root = await site({
+        "index.md": "# Home",
+        "about.md": "# About",
+        "contact.html": "---\ntitle: Contact\n---\n<h1>{{ page.title }}</h1>",
+        "blog/index.md": "# Blog",
+        "blog/post.md": '# Post\n\n<script type="module">\n  import "./demo.js";\n</script>',
+        "blog/demo.js": "console.log('demo');",
+        "_draft.html": "---\ntitle: Draft\n---\n<p>draft</p>",
+        "_layouts/base.html": "<!doctype html><html><body>{{ content }}</body></html>",
+      });
+      server = await createServer({
+        root,
+        base: viteBase,
+        configFile: false,
+        logLevel: "silent",
+        plugins: [flux()],
+        server: { host: "127.0.0.1" },
+      });
+      await server.listen();
+      origin = new URL(server.resolvedUrls.local[0]).origin;
+    });
+
+    after(() => server?.close());
+
+    test("serves pages under the base, and redirects to their URLs", async () => {
+      for (const path of ["/", "/about", "/contact", "/blog/", "/blog/post"]) {
+        const { status, body } = await get(url(path));
+        assert.equal(status, 200, path);
+        assert.doesNotMatch(body, /title: |\{\{/, `${path} is rendered`);
+      }
+      assert.match((await get(url("/contact"))).body, /<h1>Contact<\/h1>/);
+      for (const [from, to] of [
+        ["/contact.html", "/contact"],
+        ["/blog", "/blog/"],
+        ["/about/?x=1", "/about?x=1"],
+      ]) {
+        const { status, location } = await get(url(from));
+        assert.equal(status, 302, from);
+        assert.equal(location, url(to), from);
+      }
+      if (viteBase !== "/") assert.equal((await get("/about")).status, 404, "outside the base");
+    });
+
+    test("inline module scripts import from the page's folder", async () => {
+      const { body } = await get(url("/blog/post"));
+      const src = body.match(/<script type="module" src="([^"]*html-proxy[^"]*)"/)?.[1];
+      assert.ok(src, "Vite moved the inline script to a module");
+      const proxy = await get(src.replaceAll("&amp;", "&"));
+      assert.equal(proxy.status, 200);
+      assert.match(proxy.body, new RegExp(`import "${url("/blog/demo.js")}"`));
+    });
+
+    test("leaves module requests to Vite: ?raw gives the source", async () => {
+      const { status, body } = await get(url("/contact.html?raw&import"));
+      assert.equal(status, 200);
+      assert.match(body, /^export default ".*title: Contact/);
+    });
+
+    test("does not serve drafts or templates as files", async () => {
+      for (const path of ["/_draft.html", "/_draft", "/_layouts/base.html"]) {
+        assert.equal((await get(url(path))).status, 404, path);
+      }
+    });
+  });
+}
+
 describe("dev server", () => {
   let server;
   let base;

@@ -94,10 +94,26 @@ export function flux(options = {}) {
       return { ...rollupOptions, input: [...byFile.keys()] };
     },
 
-    async resolveId(id) {
-      if (config.command !== "build" || !id.endsWith(".html")) return null;
-      const { byFile } = await load();
-      return byFile.has(id) ? id : null;
+    async resolveId(id, importer, resolveOptions) {
+      if (config.command === "build") {
+        if (!id.endsWith(".html")) return null;
+        const { byFile } = await load();
+        return byFile.has(id) ? id : null;
+      }
+      // Dev: an inline <script type="module"> becomes a module named after its
+      // page's HTML file. That file exists only in memory, so Vite treats the
+      // module as virtual (\0...), with no folder for "./demo.js". Resolve
+      // its imports from the page's folder, as the build does.
+      if (importer?.startsWith("\0") && importer.includes("?html-proxy")) {
+        const file = path.join(root, cleanUrl(importer.slice(1)));
+        const byFile = await load().then(
+          (current) => current.byFile,
+          () => null,
+        );
+        if (!byFile?.has(file)) return null;
+        return this.resolve(id, file, { ...resolveOptions, skipSelf: true });
+      }
+      return null;
     },
 
     async load(id) {
@@ -122,46 +138,70 @@ export function flux(options = {}) {
       server.watcher.on("add", reload);
       server.watcher.on("unlink", reload);
 
-      server.middlewares.use(async (req, res, next) => {
-        if (req.method !== "GET" && req.method !== "HEAD") return next();
-        const pathname = pathnameOf(req.url);
-        if (!pathname || isViteInternal(pathname)) return next();
-
-        try {
-          let current;
-          try {
-            current = await load();
-          } catch (error) {
-            // A broken site is reported on pages only. Assets and Vite's
-            // client keep loading, so the error overlay can show.
-            if (looksLikePage(pathname)) throw error;
-            return next();
-          }
-          const { site, render } = current;
-          const page = findPage(site, pathname);
-          if (!page) return next();
-
-          // /blog → /blog/, /about/ → /about, /about.html → /about: the page's own
-          // URL, as hosts do, so relative links resolve the same as in production.
-          // 302, not 301: browsers cache 301s per host, across projects on localhost.
-          if (pathname !== page.url) {
-            const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
-            res.writeHead(302, { Location: encodeURI(page.url) + query });
-            return res.end();
-          }
-
-          const html = await server.transformIndexHtml(
-            req.url,
-            await render(page),
-            req.originalUrl,
-          );
-          res.setHeader("Content-Type", "text/html; charset=utf-8");
-          res.end(html);
-        } catch (error) {
-          // Vite answers with its error overlay, which reloads once the file is fixed.
-          next(withSourceFile(error, root));
-        }
+      // The URL as requested. Vite's HTML fallback rewrites req.url later
+      // (/about to /about.html when that file exists) and drops the query.
+      server.middlewares.use((req, _res, next) => {
+        req[REQUESTED_URL] = req.url;
+        next();
       });
+
+      // After Vite's own middlewares: base, module requests (?raw, ?import,
+      // inline scripts), public and static files are Vite's, as in any app.
+      return () => {
+        server.middlewares.use(async (req, res, next) => {
+          if (req.method !== "GET" && req.method !== "HEAD") return next();
+          const base = server.config.base;
+          const requested = stripBase(req[REQUESTED_URL] ?? req.url, base);
+          const pathname = requested && pathnameOf(requested);
+          if (!pathname || isViteInternal(pathname) || isModuleRequest(requested)) return next();
+
+          try {
+            let current;
+            try {
+              current = await load();
+            } catch (error) {
+              // A broken site is reported on pages only. Assets and Vite's
+              // client keep loading, so the error overlay can show.
+              if (looksLikePage(pathname)) throw error;
+              return next();
+            }
+            const { site, render } = current;
+            const page = findPage(site, pathname);
+
+            if (!page) {
+              // An HTML file that is not a page (a draft, a template, an ignored
+              // file) is not in the build. Without this, Vite would serve its source.
+              if (cleanUrl(req.url).endsWith(".html")) {
+                res.statusCode = 404;
+                return res.end();
+              }
+              return next();
+            }
+
+            // /blog → /blog/, /about/ → /about, /about.html → /about: the page's own
+            // URL, as hosts do, so relative links resolve the same as in production.
+            // 302, not 301: browsers cache 301s per host, across projects on localhost.
+            if (pathname !== page.url) {
+              const query = requested.includes("?") ? requested.slice(requested.indexOf("?")) : "";
+              res.writeHead(302, { Location: base.slice(0, -1) + encodeURI(page.url) + query });
+              return res.end();
+            }
+
+            // The page's HTML file, as in the build, so Vite and other plugins
+            // see the same file name in dev and build.
+            const html = await server.transformIndexHtml(
+              `/${page.outputPath}`,
+              await render(page),
+              req.originalUrl,
+            );
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.end(html);
+          } catch (error) {
+            // Vite answers with its error overlay, which reloads once the file is fixed.
+            next(withSourceFile(error, root));
+          }
+        });
+      };
     },
 
     handleHotUpdate({ file, server }) {
@@ -184,6 +224,24 @@ function rejectOldConfig(root) {
       );
     }
   }
+}
+
+const REQUESTED_URL = Symbol("flux requested url");
+
+/** The URL without Vite's base (/docs/about → /about), or null if outside it. */
+function stripBase(url, base) {
+  if (base === "/") return url;
+  if (!url.startsWith(base)) return null;
+  return url.slice(base.length - 1);
+}
+
+function cleanUrl(url) {
+  return url.replace(/[?#].*$/, "");
+}
+
+/** Requests for modules, not pages: import x from "./about.html?raw" */
+function isModuleRequest(url) {
+  return /[?&](import|raw|url|inline|worker|sharedworker|html-proxy|direct)(?:[=&]|$)/.test(url);
 }
 
 function pathnameOf(requestUrl) {
