@@ -413,16 +413,28 @@ describe("site API", () => {
     );
   });
 
+  test("frontmatter that refers to itself, through a YAML alias", async () => {
+    const files = { "index.md": "---\nnode: &node\n  name: loop\n  self: *node\n---\nHi" };
+    let node;
+    await buildWith(files, {}, async (api) => {
+      node = (await api.getSite()).pages[0].node;
+    });
+    assert.equal(node.self.self.name, "loop");
+    assert.ok(Object.isFrozen(node));
+  });
+
   test("an RSS feed with the feed library, as in the docs", async () => {
     const siteUrl = "https://example.com";
-    const root = await buildWith(blog, {}, async function (api) {
+    const root = await buildWith(blog, { base: "/docs/" }, async function (api) {
       const { collections, data } = await api.getSite();
-      const feed = new Feed({ title: data.site.name, id: siteUrl, link: siteUrl, copyright: "" });
+      const home = new URL(this.environment.config.base, siteUrl).href;
+      const feed = new Feed({ title: data.site.name, id: home, link: home, copyright: "" });
       for (const post of collections.blog.slice(0, 20)) {
+        const link = new URL(post.url, siteUrl).href;
         feed.addItem({
           title: post.title,
-          id: siteUrl + post.url,
-          link: siteUrl + post.url,
+          id: link,
+          link,
           date: post.date,
           content: await post.content(),
         });
@@ -431,12 +443,15 @@ describe("site API", () => {
     });
 
     const xml = await read(root, "feed.xml");
-    assert.match(xml, /<title>My Blog<\/title>/);
+    assert.match(xml, /<title>My Blog<\/title>\s*<link>https:\/\/example\.com\/docs\/<\/link>/);
     assert.match(
       xml,
-      /<link>https:\/\/example\.com\/blog\/second<\/link>[\s\S]*<link>https:\/\/example\.com\/blog\/first<\/link>/,
+      /<link>https:\/\/example\.com\/docs\/blog\/second<\/link>[\s\S]*<link>https:\/\/example\.com\/docs\/blog\/first<\/link>/,
     );
-    assert.match(xml, /<content:encoded><!\[CDATA\[<p><strong>One<\/strong> at \/blog\/first<\/p>/);
+    assert.match(
+      xml,
+      /<content:encoded><!\[CDATA\[<p><strong>One<\/strong> at \/docs\/blog\/first<\/p>/,
+    );
   });
 
   test("works with the dev server, and sees changes", async () => {

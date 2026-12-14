@@ -66,18 +66,20 @@ export default defineConfig({
       apply: "build",
       async generateBundle() {
         const { collections, data } = await site.api.getSite();
+        const home = new URL(this.environment.config.base, siteUrl).href;
         const feed = new Feed({
           title: data.site.name,
           description: data.site.description,
-          id: siteUrl,
-          link: siteUrl,
+          id: home,
+          link: home,
           copyright: "",
         });
         for (const post of collections.blog.slice(0, 20)) {
+          const link = new URL(post.url, siteUrl).href;
           feed.addItem({
             title: post.title,
-            id: siteUrl + post.url,
-            link: siteUrl + post.url,
+            id: link,
+            link,
             date: post.date,
             content: await post.content(),
           });
@@ -89,12 +91,12 @@ export default defineConfig({
 });
 ```
 
-The title and description come from `_data/site.json`, as in the blog starter. `siteUrl` is your domain alone: page URLs already include Vite's `base`.
+The title and description come from `_data/site.json`, as in the blog starter. `siteUrl` is your domain alone: page URLs already include Vite's `base`, and `home` adds it for the site's home page.
 
 For Atom or JSON Feed, use `feed.atom1()` or `feed.json1()`. Then point to the feed from your layout's `<head>`:
 
 ```html
-<link rel="alternate" type="application/rss+xml" title="My Blog" href="/feed.xml" />
+<link rel="alternate" type="application/rss+xml" title="My Blog" href="%BASE_URL%feed.xml" />
 ```
 
 `content()` is your HTML before Vite processes it. Images that Vite bundles, such as `![Photo](./photo.jpg)`, don't have their final URLs there. For images in a feed, put them in `public/` and link to them with absolute paths: `![Photo](/images/photo.jpg)`.

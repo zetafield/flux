@@ -300,17 +300,19 @@ function siteView(site, content) {
 /**
  * Freeze a copy, all the way down. Freezing a Date doesn't stop setFullYear,
  * so each read of a date gives a new copy: one plugin can't change the
- * dates another one sees.
+ * dates another one sees. YAML aliases can make loops, so each object is
+ * visited once.
  */
-function readOnly(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+function readOnly(value, seen = new WeakSet()) {
+  if (!value || typeof value !== "object" || seen.has(value)) return value;
+  seen.add(value);
   for (const key of Object.keys(value)) {
     const item = value[key];
     if (item instanceof Date) {
       const time = item.getTime();
       Object.defineProperty(value, key, { get: () => new Date(time), enumerable: true });
     } else {
-      readOnly(item);
+      readOnly(item, seen);
     }
   }
   return Object.freeze(value);
