@@ -79,6 +79,12 @@ pre code {
   background: none;
   padding: 0;
 }
+/* Highlighted code: Shiki gives italic, bold and underline as CSS variables */
+.shiki span {
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
+}
 
 /* Blockquotes */
 blockquote {

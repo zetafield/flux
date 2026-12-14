@@ -34,18 +34,22 @@ describe("create-flux", () => {
     const root = await create("minimal-site", ["--template", "minimal"]);
 
     const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+    assert.equal(pkg.name, "minimal-site", "named after the folder");
     assert.deepEqual(pkg.scripts, { dev: "vite", build: "vite build", preview: "vite preview" });
     assert.ok(pkg.devDependencies.vite);
     assert.ok(pkg.devDependencies["@zetafield/flux"]);
+    assert.equal(pkg.devDependencies.shiki, undefined, "no highlighting, so no Shiki");
     assert.equal(await exists(path.join(root, "flux.config.js")), false);
 
     await build({ root, logLevel: "silent" });
     const html = await fs.readFile(path.join(root, "dist/index.html"), "utf8");
-    assert.match(html, /Welcome to My Flux Site/);
+    assert.match(html, /Welcome to minimal-site/);
   });
 
   test("blog: posts with formatted dates and highlighted code", async () => {
     const root = await create("blog-site", ["--template", "blog"]);
+    const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+    assert.ok(pkg.devDependencies.shiki, "the blog highlights code, so it needs Shiki");
     await build({ root, logLevel: "silent" });
 
     const blog = await fs.readFile(path.join(root, "dist/blog.html"), "utf8");
