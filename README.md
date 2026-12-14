@@ -14,13 +14,13 @@ Output is static files that deploy anywhere: GitHub Pages, Netlify, Vercel, Clou
 
 ## Getting Started
 
-Create a new Flux project using the interactive setup:
+Create a new site:
 
 ```bash
 npm create @zetafield/flux
 ```
 
-Navigate to your project and start development:
+Then start the dev server:
 
 ```bash
 cd your-project-name
@@ -28,47 +28,56 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:3589` and start building.
+Open `http://localhost:5173` and start building.
 
-## Features
+### Add Flux to a Vite Project
 
-- Live reloading during development
-- Markdown support for content
-- Liquid templates for layouts
-- Optimized builds for production
-- Deploy anywhere - static files only
+```bash
+npm install --save-dev vite @zetafield/flux
+```
+
+```js
+// vite.config.js
+import { flux } from "@zetafield/flux";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [flux()],
+});
+```
+
+Use Vite's own commands: `vite`, `vite build` and `vite preview`.
 
 ## Templates
 
-Choose your starting point during setup:
+`npm create @zetafield/flux` offers three starting points:
 
-- **Empty** - Package.json only, build from scratch
-- **Minimal** - Basic homepage and layout (default)
-- **Blog** - Complete blog with posts and layouts
+- **Empty**: `package.json`, `vite.config.js` and `.gitignore`
+- **Minimal**: a homepage, an about page and a layout (default)
+- **Blog**: a blog with dated posts, layouts and code highlighting
 
 ## Project Structure
 
 ```
 .
-├── index.md              # Homepage
-├── about.md              # About page
-├── blog/                 # Blog posts directory
-│   └── first-post.md
-├── assets/               # Processed by Vite
-│   ├── css/              # Stylesheets
-│   ├── js/               # JavaScript files
-│   └── images/           # Image files
-├── public/               # Static files (copied as-is)
-├── _layouts/             # Page templates
+├── index.md              # /
+├── about.md              # /about
+├── blog/
+│   └── 2025-08-15-hello.md   # /blog/hello
+├── assets/               # Stylesheets, scripts and images, processed by Vite
+├── public/               # Copied as-is
+├── _layouts/             # Layouts
 │   └── base.liquid
-├── _data/                # Global site data
-│   └── site.json
+├── _includes/            # Includes
+├── _data/                # Global data
+│   └── site.json         # data.site
+├── vite.config.js
 └── package.json
 ```
 
 ## How Content Works
 
-Any `.html` or `.md` file becomes a page. Each page has frontmatter for metadata:
+Every `.md` and `.html` file becomes a page. Frontmatter holds data about the page:
 
 ```markdown
 ---
@@ -76,17 +85,11 @@ title: About
 ---
 
 Welcome! This is our about page.
-
-## Our Team
-
-We're pretty awesome.
 ```
-
-The content between `---` lines is frontmatter. The rest is regular markdown content.
 
 ## Templates
 
-Templates use [Liquid](https://liquidjs.com/) for dynamic content:
+Templates use [Liquid](https://liquidjs.com/):
 
 ```liquid
 <h1>{{ page.title }}</h1>
@@ -100,49 +103,38 @@ Templates use [Liquid](https://liquidjs.com/) for dynamic content:
 {% endfor %}
 ```
 
-## Configuration
+## Options
 
-Optional configuration when needed:
+Flux's options go in `flux()`. The rest of `vite.config.js` is [Vite's configuration](https://vite.dev/config/):
 
-```javascript
-// flux.config.js
-import { defineConfig } from "@zetafield/flux";
+```js
 import tailwind from "@tailwindcss/vite";
+import { flux } from "@zetafield/flux";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  markdown: {
-    highlight: true,
-    themeLight: "light-plus",
-    themeDark: "tokyo-night",
-  },
-  vite: {
-    plugins: [tailwind()],
-  },
+  plugins: [
+    flux({
+      markdown: {
+        highlight: true,
+        themeLight: "light-plus",
+        themeDark: "tokyo-night",
+      },
+      drafts: false,
+    }),
+    tailwind(),
+  ],
 });
-```
-
-## Commands
-
-```bash
-npm run dev      # Start development server (http://localhost:3589)
-npm run build    # Build for production (_site/ folder)
-npm run preview  # Preview production build (http://localhost:4589)
 ```
 
 ## Deployment
 
-Build creates static files in `_site/` - deploy anywhere:
-
-- **Netlify** - Connect your repo, set build command to `npm run build`
-- **Vercel** - Auto-detects and deploys
-- **Cloudflare Pages** - Fast global CDN
-- **GitHub Pages** - Enable in repo settings
-- **Your own server** - Copy the `_site/` folder
+`npm run build` writes static files to `dist/`. Deploy them anywhere: Netlify, Vercel, Cloudflare Pages, GitHub Pages or your own server.
 
 ## Requirements
 
 - Node.js 20.19 or higher
-- Package manager (npm, pnpm, yarn, or bun)
+- Vite 7 or 8
 
 ## Documentation
 
@@ -150,6 +142,7 @@ Build creates static files in `_site/` - deploy anywhere:
 - [Quick Start](https://flux.zetafield.com/quick-start)
 - [Core Concepts](https://flux.zetafield.com/concepts)
 - [Deploy Your Site](https://flux.zetafield.com/deploy)
+- [Upgrading from 0.2](https://flux.zetafield.com/upgrading)
 
 ## Contributing
 

@@ -2,11 +2,9 @@
 title: Installation
 ---
 
-Create a new Flux project using the scaffold tool or set up manually.
+Flux is a [Vite](https://vite.dev) plugin. Start a new site with the scaffold tool, or add Flux to a project yourself.
 
-## Using the Scaffold Tool
-
-Create a new project with the interactive setup:
+## Create a New Site
 
 ```bash
 npm create @zetafield/flux
@@ -15,53 +13,87 @@ npm create @zetafield/flux
 Or with other package managers:
 
 ```bash
-# pnpm
 pnpm create @zetafield/flux
-
-# yarn
 yarn create @zetafield/flux
-
-# bun
 bun create @zetafield/flux
 ```
 
-You'll be prompted for:
+You'll be asked for:
 
 - Project name
-- Directory location
-- Optional description
-- Template choice (Empty, Minimal, or Blog)
+- Directory
+- Description (optional)
+- Template: Empty, Minimal or Blog
 
-To skip prompts and use defaults:
+To skip the questions, pass a directory and `--yes`. Add `--template` to pick a template:
 
 ```bash
-npm create @zetafield/flux --yes
+npm create @zetafield/flux my-site -- --yes
+npm create @zetafield/flux my-blog -- --yes --template blog
 ```
 
 ## Templates
 
-- **Empty** - Package.json only, build from scratch
-- **Minimal** - Basic homepage and layout (default)
-- **Blog** - Complete blog with posts and layouts
+- **Empty**: `package.json`, `vite.config.js` and `.gitignore`. Build from scratch.
+- **Minimal**: a homepage, an about page and a layout (default).
+- **Blog**: a homepage, a blog with dated posts, layouts and code highlighting.
 
 ## Manual Setup
 
-To set up manually:
+Flux needs three things: Vite, the plugin, and a page.
 
-1. Create a new directory
-2. Initialize `package.json`
-3. Install Flux as a dependency `@zetafield/flux`
-4. Configure build scripts
+1. Install both packages:
+
+   ```bash
+   npm install --save-dev vite @zetafield/flux
+   ```
+
+2. Add the plugin in `vite.config.js`:
+
+   ```js
+   import { flux } from "@zetafield/flux";
+   import { defineConfig } from "vite";
+
+   export default defineConfig({
+     plugins: [flux()],
+   });
+   ```
+
+3. Add the scripts to `package.json`:
+
+   ```json
+   {
+     "type": "module",
+     "scripts": {
+       "dev": "vite",
+       "build": "vite build",
+       "preview": "vite preview"
+     }
+   }
+   ```
+
+4. Write your first page, `index.md`:
+
+   ```markdown
+   ---
+   title: Home
+   ---
+
+   # Hello
+   ```
+
+The same steps add Flux to an existing Vite project. Flux builds every page from your content, so remove `build.rollupOptions.input` if your config sets it.
 
 ## Requirements
 
-- Node.js 18 or higher
-- Package manager (npm, pnpm, yarn, or bun)
+- Node.js 20.19 or higher
+- Vite 7 or 8
+- A package manager: npm, pnpm, yarn or bun
 
 ## Next Steps
 
-1. Navigate to your project directory
-2. Install dependencies
-3. Run `npm run dev` to start development
+1. Go to your project directory
+2. Install dependencies with `npm install`
+3. Run `npm run dev`
 
-See [Quick Start](/quick-start) for more details.
+See [Quick Start](/quick-start) for a walkthrough. Upgrading a site made with Flux 0.2? See [Upgrading](/upgrading).

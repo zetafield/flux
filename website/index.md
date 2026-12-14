@@ -14,8 +14,21 @@ Flux is a content layer for Vite, not another web framework. If you need compone
 
 Output is static files that deploy anywhere: GitHub Pages, Netlify, Vercel, Cloudflare Pages, AWS S3, or any VPS.
 
+## One Plugin
+
+Flux is a Vite plugin. Add it to `vite.config.js`, write your pages, and use Vite's own `dev`, `build` and `preview`:
+
+```js
+import { flux } from "@zetafield/flux";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [flux()],
+});
+```
+
 ## Getting Started
 
-Start with [installation](/installation) or jump into the [quick start guide](/quick-start).
+Start with [installation](/installation) or jump into the [quick start guide](/quick-start). Coming from Flux 0.2? See [Upgrading](/upgrading).
 
 Build your first site in minutes and learn web development concepts along the way.

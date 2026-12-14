@@ -2,13 +2,31 @@
   {
     "group": "Getting Started",
     "items": [
-      { "title": "Quick Start", "url": "/quick-start" },
-      { "title": "Installation", "url": "/installation" },
-      { "title": "Core Concepts", "url": "/concepts" }
+      {
+        "title": "Quick Start",
+        "url": "/quick-start"
+      },
+      {
+        "title": "Installation",
+        "url": "/installation"
+      },
+      {
+        "title": "Core Concepts",
+        "url": "/concepts"
+      }
     ]
   },
   {
     "group": "More",
-    "items": [{ "title": "Deploy Your Site", "url": "/deploy" }]
+    "items": [
+      {
+        "title": "Deploy Your Site",
+        "url": "/deploy"
+      },
+      {
+        "title": "Upgrading from 0.2",
+        "url": "/upgrading"
+      }
+    ]
   }
 ]
