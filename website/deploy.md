@@ -115,7 +115,7 @@ export default defineConfig({
 
 Vite adds the folder to your CSS, scripts and images, and serves the site at `/docs/` in development too. Flux adds it to page URLs: `{{ page.url }}` and `{{ post.url }}` give `/docs/blog/my-post`.
 
-Vite doesn't change links you write yourself, such as `[About](/about)` in Markdown or URLs in `_data`. Write them with the folder: `[About](/docs/about)`.
+Vite doesn't change links you write yourself, such as `[About](/about)` in Markdown or `<a href="/about">` in a layout. Start them with `%BASE_URL%`, which Vite replaces with the folder in pages and layouts: `[About](%BASE_URL%about)` links to `/docs/about`, and to `/about` without a base. The starters' links are written this way. Vite doesn't replace it in URLs from `_data`: write those with the folder.
 
 ## Custom Domains
 
