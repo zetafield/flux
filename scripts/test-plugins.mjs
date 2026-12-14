@@ -51,6 +51,9 @@ try {
     const pages = [...PAGES, ...(check.pages ?? [])].sort();
     for (const base of BASES) {
       await checkBuild(check, site, base, pages);
+      // Plugins that scan the site, like Tailwind, would see the build's
+      // pages too: the next build and dev check start without it.
+      await fs.rm(path.join(site, "dist"), { recursive: true });
       await checkDev(check, site, base, pages);
     }
   }

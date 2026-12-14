@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { attributes } from "../../../scripts/helpers/site.mjs";
 
-export async function build({ base, pages, html, files, exists }) {
+export async function build({ base, pages, html, files, exists, read }) {
   const all = await files();
   assert.ok(
     all.some((file) => /^assets\/polyfills-legacy-.*\.js$/.test(file)),
@@ -34,7 +34,11 @@ export async function build({ base, pages, html, files, exists }) {
     );
     assert.equal(entry.length, 1, `${page}: legacy entry`);
     assert.ok(entry[0].startsWith(`${base}assets/`), `${page}: ${entry[0]} is under the base`);
-    assert.ok(exists(entry[0].slice(base.length)), `${page}: ${entry[0]} is in the build`);
+    const file = entry[0].slice(base.length);
+    assert.ok(exists(file), `${page}: ${entry[0]} is in the build`);
+    // A legacy chunk, in SystemJS format, not the modern bundle.
+    assert.match(file, /-legacy-[\w-]+\.js$/, `${page}: ${entry[0]} is a legacy chunk`);
+    assert.match(await read(file), /System\.register\(/, `${page}: ${entry[0]} is SystemJS`);
   }
   return `modern and legacy bundles on all ${pages.length} pages`;
 }

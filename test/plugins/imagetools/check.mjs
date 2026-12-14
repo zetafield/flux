@@ -11,13 +11,13 @@ export async function build({ base, html, linked, read, files }) {
   assert.equal(images.length, 1, "the build has one WebP image");
   checkWebp(await read(images[0], null), "the built image");
 
-  // The page's script, or a chunk it loads, points to the image under the base.
+  // The page's script, or a chunk it loads, has the image's URL, whole and
+  // quoted: under the base, once.
   const scripts = linked(await html("blog/photos/gallery.html"), ".js");
   const code = (await Promise.all(scripts.map((file) => read(file)))).join("\n");
-  assert.ok(
-    code.includes(`${base}${images[0]}`),
-    `the page's script points to ${base}${images[0]}`,
-  );
+  const url = `${base}${images[0]}`;
+  const quoted = new RegExp(`(["'\`])${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\1`);
+  assert.match(code, quoted, `the page's script has the URL ${url}`);
   return "a 32px WebP from ./cover.png, linked under the base";
 }
 
