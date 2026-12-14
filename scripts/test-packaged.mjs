@@ -24,7 +24,12 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { values: pinned } = parseArgs({
   options: { vite: { type: "string" }, shiki: { type: "string" } },
 });
-const TEMPLATES = ["empty", "minimal", "blog"];
+// The pages each starter builds; the empty starter gets an index.md here.
+const TEMPLATES = {
+  empty: ["index.html"],
+  minimal: ["about.html", "index.html"],
+  blog: ["about.html", "blog.html", "blog/demo-page.html", "blog/welcome.html", "index.html"],
+};
 const BASES = ["/", "/docs/"];
 
 // Outside the repo, so create-flux doesn't find Flux's workspace.
@@ -32,17 +37,18 @@ const work = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "flux-pac
 
 try {
   console.log(`Node ${process.version}`);
+  await checkTheChecker();
   const flux = await pack("packages/flux", ["src/index.mjs", "src/index.d.ts", "README.md"]);
   const createFlux = await pack("packages/create-flux", [
     "bin/create-flux.mjs",
     "templates/blog/index.md",
     "README.md",
   ]);
-  for (const template of TEMPLATES) {
+  for (const [template, pages] of Object.entries(TEMPLATES)) {
     console.log(`\n${template} starter`);
     const site = await create(template, createFlux, flux);
     for (const base of BASES) {
-      await buildAndCheck(site, base);
+      await buildAndCheck(site, base, pages);
       await serveAndCheck(site, base);
     }
   }
@@ -104,30 +110,81 @@ async function create(template, createFlux, flux) {
   return site;
 }
 
-// Builds the site and checks that every local link and asset in its pages
-// is under the base and is a file in the build.
-async function buildAndCheck(site, base) {
+// Builds the site, checks it has the starter's pages, and checks the links
+// in each page.
+async function buildAndCheck(site, base, expected) {
   await vite(site, ["build", "--base", base]);
   const dist = path.join(site, "dist");
   const pages = await htmlFiles(dist);
-  assert.ok(pages.includes("index.html"), "the build has index.html");
+  assert.deepEqual(pages, expected, "the build has the starter's pages");
+  const links = await checkLinks(dist, pages, base);
+  console.log(`  build at ${base}: ${pages.length} pages, ${links} local links, all found`);
+}
 
+// Checks every href and src in the pages: a local URL, relative or not, must
+// be under the base and be a file in the build, and no %NAME% placeholder may
+// be left unreplaced. Returns how many local URLs it checked.
+async function checkLinks(dist, pages, base) {
+  const origin = "http://site.test";
   let links = 0;
   for (const page of pages) {
     const html = await fs.readFile(path.join(dist, page), "utf8");
-    for (const [, url] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
-      if (!url.startsWith("/") || url.startsWith("//")) continue;
-      assert.ok(url.startsWith(base), `${page}: ${url} is under ${base}`);
-      const file = decodeURI(url.slice(base.length).split(/[?#]/)[0]);
+    // Code samples show HTML as text; their links aren't links.
+    const markup = html.replace(/<(pre|code)\b[\s\S]*?<\/\1>/g, "");
+    const attributes = /\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+    for (const match of markup.matchAll(attributes)) {
+      const value = (match[1] ?? match[2] ?? match[3]).replaceAll("&amp;", "&").trim();
+      const where = `${page}: ${value}`;
+      assert.doesNotMatch(
+        value,
+        /%[A-Za-z_][A-Za-z0-9_]*%/,
+        `${where} has an unreplaced placeholder`,
+      );
+      // External URLs, mailto: and the like, protocol-relative URLs, fragments.
+      if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("//") || value.startsWith("#")) {
+        continue;
+      }
+      const url = new URL(value, origin + base + pageUrl(page));
+      assert.equal(url.origin, origin, `${where} stays on the site`);
+      assert.ok(url.pathname.startsWith(base), `${where} is under ${base}`);
+      const file = decodeURIComponent(url.pathname.slice(base.length));
       const candidates = [file, `${file}.html`, path.join(file, "index.html")];
       assert.ok(
         candidates.some((candidate) => isFile(path.join(dist, candidate))),
-        `${page}: ${url} is in the build`,
+        `${where} is in the build`,
       );
       links++;
     }
   }
-  console.log(`  build at ${base}: ${pages.length} pages, ${links} local links, all found`);
+  return links;
+}
+
+// The link check must catch these, or a broken starter would pass.
+async function checkTheChecker() {
+  const dist = path.join(work, "checker");
+  await fs.mkdir(path.join(dist, "blog"), { recursive: true });
+  await fs.writeFile(path.join(dist, "index.html"), '<a href="blog/">Blog</a>');
+  const good = [
+    '<a href="/docs/">Home</a> <a href="../">Up</a> <a href=\'./\'>Blog</a> <a href="#top">Top</a>',
+    '<a href="https://example.com/x">Out</a> <a href="mailto:a@example.com">Mail</a>',
+    '<pre><code>&lt;a href="/elsewhere"&gt;</code></pre><img src=../index.html>',
+  ];
+  await fs.writeFile(path.join(dist, "blog/index.html"), good.join("\n"));
+  await checkLinks(dist, ["blog/index.html", "index.html"], "/docs/");
+
+  const broken = [
+    '<a href="missing-page">Broken</a>',
+    '<a href="%BASE_URl%other">Unresolved placeholder</a>',
+    '<a href="%BASE_URL%">Unreplaced</a>',
+    "<a href='/outside/'>Outside the base</a>",
+    "<a href=/docs/missing>Unquoted</a>",
+  ];
+  for (const link of broken) {
+    await fs.writeFile(path.join(dist, "blog/index.html"), link);
+    await assert.rejects(checkLinks(dist, ["blog/index.html"], "/docs/"), `catches ${link}`);
+  }
+  await fs.rm(dist, { recursive: true });
+  console.log(`the link check catches ${broken.length} kinds of broken links`);
 }
 
 // Starts the dev server and loads the URL of each page in the build.
