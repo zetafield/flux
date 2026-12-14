@@ -89,7 +89,7 @@ export function flux(options = {}) {
       // Pages are separate HTML files, not a single-page app.
       const extra = { appType: "mpa" };
       if (userConfig.build?.watch) {
-        // Flux watches page folders, so new pages are built. Vite 8 doesn't
+        // Flux watches page folders, so new pages are built. Vite doesn't
         // leave out the output folder, so writing it would start a new build.
         const outDir = path.resolve(userConfig.root ?? ".", userConfig.build.outDir ?? "dist");
         extra.build = {
@@ -107,11 +107,11 @@ export function flux(options = {}) {
 
     // Build: every page becomes an HTML entry. The HTML exists only in
     // memory; Vite processes it as if it were a file at the page's output path.
-    async options(rollupOptions) {
+    async options(options) {
       if (config.command !== "build") return null;
-      if (rollupOptions.input && !isDefaultInput(rollupOptions.input, root)) {
+      if (options.input && !isDefaultInput(options.input, root)) {
         throw new FluxError(
-          "Flux sets build.rollupOptions.input from your content. Remove it from the Vite config.",
+          "Flux makes the build's entries from your content. Remove input (or build.rolldownOptions.input) from the Vite config.",
         );
       }
       const { site, byFile } = await load();
@@ -119,7 +119,7 @@ export function flux(options = {}) {
         throw new FluxError(`No pages found in ${root}. Add an index.md or index.html.`);
       }
       inputs = new Set(byFile.keys());
-      return { ...rollupOptions, input: [...inputs] };
+      return { ...options, input: [...inputs] };
     },
 
     // Build watch mode (vite build --watch): watch the content, which Vite
@@ -136,8 +136,7 @@ export function flux(options = {}) {
       for (const dir of new Set(site.pages.map((page) => path.dirname(page.file)))) {
         this.addWatchFile(dir);
       }
-      // Vite 7 asks for the entries again on each build; Vite 8 keeps the
-      // first ones. Add pages that are new since then.
+      // Vite keeps the entries it started with. Add pages that are new since.
       for (const page of site.pages) {
         const id = htmlId(page);
         if (!inputs.has(id)) this.emitFile({ type: "chunk", id });
@@ -177,7 +176,7 @@ export function flux(options = {}) {
       const page = byFile.get(id);
       if (!page) {
         if (!inputs.has(id)) return null;
-        // Vite 8 keeps building the entries it started with.
+        // Vite keeps building the entries it started with.
         throw new FluxError(
           `The page for ${path.relative(root, id)} was removed. Restart vite build --watch to stop building it.`,
         );

@@ -20,7 +20,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   },
   "license": "MIT",
   "repository": {
@@ -41,7 +41,7 @@
   },
   "peerDependencies": {
     "shiki": "^4.0.0",
-    "vite": "^7.0.0 || ^8.0.0"
+    "vite": "^8.4.0"
   },
   "peerDependenciesMeta": {
     "shiki": {
@@ -58,6 +58,6 @@
     "feed": "^6.0.0",
     "marked-footnote": "^1.4.0",
     "shiki": "^4.6.1",
-    "vite": "^7.0.0"
+    "vite": "^8.4.0"
   }
 }

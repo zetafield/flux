@@ -248,7 +248,7 @@ The same pipeline runs for both, so a page that works in development works in pr
 - Vite bundles, minifies and hashes the assets
 - The output goes to `dist/`
 
-To rebuild `dist/` whenever something changes, run `vite build --watch`. Changed and new pages, layouts and data are rebuilt. With Vite 8, restart it after removing a page.
+To rebuild `dist/` whenever something changes, run `vite build --watch`. Changed and new pages, layouts and data are rebuilt. After removing a page, restart it: Vite keeps building the pages it started with, so Flux stops with an error naming the removed page.
 
 ## Errors
 
