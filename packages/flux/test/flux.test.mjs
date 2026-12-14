@@ -129,7 +129,10 @@ describe("build", () => {
   });
 
   test("never runs Liquid inside code", async () => {
-    const code = (await read(root, "code.html")).replace(/<\/?span[^>]*>/g, "");
+    // Without highlighting spans, and with % as written (it is &#37; in code).
+    const code = (await read(root, "code.html"))
+      .replace(/<\/?span[^>]*>/g, "")
+      .replaceAll("&#37;", "%");
     assert.match(code, /Rendered: Code/);
     assert.match(code, /<code>\{\{ page.title \}\}<\/code> and <code>\{% if x %\}<\/code>/);
     assert.match(code, /\{\{ page.title \}\}\n\{% for x in y %\}\{% endfor %\}/, "``` fence");
@@ -144,6 +147,30 @@ describe("build", () => {
       await read(root, "code.html"),
       /class="shiki shiki-themes github-light github-dark"/,
     );
+  });
+
+  test("Vite's %ENV% replacement leaves code samples alone", async () => {
+    const page = [
+      '<a href="%BASE_URL%about">About</a>',
+      "",
+      "Inline `%MODE%` and `%BASE_URL%`.",
+      "",
+      "```html",
+      '<link href="%BASE_URL%feed.xml" />',
+      "```",
+    ].join("\n");
+    for (const highlight of [false, true]) {
+      const root = await site({ "index.md": page, "about.md": "# About" });
+      await buildSite(root, { markdown: { highlight } }, { base: "/docs/" });
+      const html = await read(root, "index.html");
+      const text = html
+        .replace(/<[^>]+>/g, "")
+        .replaceAll("&#37;", "%")
+        .replaceAll("&quot;", '"');
+      assert.match(html, /<a href="\/docs\/about">/, "replaced outside code");
+      assert.match(text, /Inline %MODE% and %BASE_URL%\./, `inline code, highlight: ${highlight}`);
+      assert.match(text, /href="%BASE_URL%feed\.xml"/, `code block, highlight: ${highlight}`);
+    }
   });
 
   test("Windows line endings (CRLF)", async () => {
