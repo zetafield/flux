@@ -1,6 +1,6 @@
 {
   "name": "@zetafield/flux",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "The native web, powered by Vite. Write Markdown and HTML; Flux turns them into pages and Vite does the rest.",
   "type": "module",
   "types": "./src/index.d.ts",
