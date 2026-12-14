@@ -1,5 +1,11 @@
 # @zetafield/create-flux
 
+## 0.2.2
+
+### Patch Changes
+
+- a4c6f94: The help text's examples pass `--yes` after `--`. npm reads a bare `-y` as its own flag, so the prompts still appeared.
+
 ## 0.2.1
 
 ### Patch Changes
