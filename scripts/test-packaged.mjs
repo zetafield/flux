@@ -122,8 +122,9 @@ async function buildAndCheck(site, base, expected) {
 }
 
 // Checks every href and src in the pages: a local URL, relative or not, must
-// be under the base and be a file in the build, and no %NAME% placeholder may
-// be left unreplaced. Returns how many local URLs it checked.
+// be under the base and be a file in the build, and none of Vite's %NAME%
+// placeholders may be left unreplaced. A misspelled one, like %BSAE_URL%,
+// fails as a file that isn't in the build. Returns how many local URLs it checked.
 async function checkLinks(dist, pages, base) {
   const origin = "http://site.test";
   let links = 0;
@@ -137,7 +138,8 @@ async function checkLinks(dist, pages, base) {
       const where = `${page}: ${value}`;
       assert.doesNotMatch(
         value,
-        /%[A-Za-z_][A-Za-z0-9_]*%/,
+        // Only Vite's names: caf%C3%A9.pdf is a file name, not %C3%.
+        /%(?:BASE_URL|MODE|DEV|PROD|SSR|VITE_[A-Z0-9_]+)%/i,
         `${where} has an unreplaced placeholder`,
       );
       // External URLs, mailto: and the like, protocol-relative URLs, fragments.
@@ -164,10 +166,12 @@ async function checkTheChecker() {
   const dist = path.join(work, "checker");
   await fs.mkdir(path.join(dist, "blog"), { recursive: true });
   await fs.writeFile(path.join(dist, "index.html"), '<a href="blog/">Blog</a>');
+  await fs.writeFile(path.join(dist, "café.pdf"), "");
   const good = [
     '<a href="/docs/">Home</a> <a href="../">Up</a> <a href=\'./\'>Blog</a> <a href="#top">Top</a>',
     '<a href="https://example.com/x">Out</a> <a href="mailto:a@example.com">Mail</a>',
     '<pre><code>&lt;a href="/elsewhere"&gt;</code></pre><img src=../index.html>',
+    '<a href="/docs/caf%C3%A9.pdf">Menu</a>',
   ];
   await fs.writeFile(path.join(dist, "blog/index.html"), good.join("\n"));
   await checkLinks(dist, ["blog/index.html", "index.html"], "/docs/");
@@ -176,6 +180,7 @@ async function checkTheChecker() {
     '<a href="missing-page">Broken</a>',
     '<a href="%BASE_URl%other">Unresolved placeholder</a>',
     '<a href="%BASE_URL%">Unreplaced</a>',
+    '<a href="%BSAE_URL%about">Misspelled placeholder</a>',
     "<a href='/outside/'>Outside the base</a>",
     "<a href=/docs/missing>Unquoted</a>",
   ];
