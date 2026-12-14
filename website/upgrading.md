@@ -4,7 +4,7 @@ title: Upgrading
 
 ## From 0.7 to 0.8
 
-Flux 0.8 needs Vite 8.4 or higher and Node.js 22.12 or higher. Vite 7 and Node.js 20 are no longer supported. Node.js 20 reached its end of life in April 2026.
+Flux 0.8 needs Vite 8.4 or a later 8.x version, and Node.js 22.12 or higher. Vite 7 and Node.js 20 are no longer supported. Node.js 20 reached its end of life in April 2026.
 
 Upgrade Vite and Flux together:
 

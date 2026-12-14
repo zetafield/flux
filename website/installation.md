@@ -87,7 +87,7 @@ The same steps add Flux to an existing Vite project. Flux builds every page from
 ## Requirements
 
 - Node.js 22.12 or higher
-- Vite 8.4 or higher
+- Vite 8.4 or a later 8.x version
 - A package manager: npm, pnpm, yarn or bun
 
 ## Next Steps
