@@ -24,6 +24,10 @@
         "url": "/deploy"
       },
       {
+        "title": "Feeds, Sitemaps and Search",
+        "url": "/recipes"
+      },
+      {
         "title": "Upgrading",
         "url": "/upgrading"
       }
