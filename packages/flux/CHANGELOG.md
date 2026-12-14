@@ -1,5 +1,21 @@
 # @zetafield/flux
 
+## 0.6.0
+
+### Minor Changes
+
+- aa7d9db: Flux works with more of Vite: `base`, inline module scripts and module imports of HTML files.
+  - **Vite's `base`:** sites in a folder, like `base: "/docs/"` for a GitHub Pages project site, now work in development and builds. Page URLs in templates include the base: `{{ post.url }}` gives `/docs/blog/my-post`. Links you write yourself need the base too.
+  - **Inline module scripts** in pages can import from the page's folder in development (`import "./demo.js"`), as they could in builds.
+  - **Vite handles its own requests first.** Flux now runs after Vite's dev middlewares, so `import source from "./about.html?raw"` gives the file's source in development, as in builds. Vite and other plugins see the page's HTML file name, like `blog/post.html`, in development as in builds.
+  - **Drafts and templates aren't served as files** in development. `/_draft.html` and `/_layouts/base.html` gave their source; they now give 404, as in the build.
+
+- fd597ec: Build watch mode, Windows line endings and clearer errors.
+  - **`vite build --watch`** rebuilds when pages, layouts, includes or data change, and builds new pages. Before, Markdown changes left `dist/` stale. With Vite 8, which keeps the pages a build started with, removing a page stops with a message to restart.
+  - **Windows line endings (CRLF):** a Markdown page with CRLF line endings and a code sample failed to build. Line endings are now normalized when pages are read.
+  - **A page and a `public/` file with the same output** (`example.md` and `public/example.html`) now stop the build and name both. Before, the page silently replaced the file.
+  - Errors from rendering a page always name the page.
+
 ## 0.5.0
 
 ### Minor Changes
