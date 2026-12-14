@@ -8,11 +8,17 @@ on:
 
 jobs:
   test:
-    name: Test (Node ${{ matrix.node }})
+    name: Test (Node ${{ matrix.node }}, Vite ${{ matrix.vite }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 24]
+        include:
+          - node: 20
+            vite: 7
+          - node: 24
+            vite: 7
+          - node: 24
+            vite: 8
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +31,9 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      # New sites get Vite 8; the workspace itself is on Vite 7.
+      - if: matrix.vite != 7
+        run: pnpm --recursive --filter "./packages/*" add --save-dev vite@^${{ matrix.vite }}
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm site:build

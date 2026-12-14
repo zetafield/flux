@@ -162,7 +162,9 @@ describe("errors are loud", () => {
   test("build errors point to the content file, not the generated HTML", async () => {
     const root = await site({ "about.md": "---\nlayout: missing\n---\nHi" });
     await assert.rejects(buildSite(root), (error) => {
-      assert.equal(error.id, path.join(root, "about.md"));
+      // Vite 8 wraps build errors in an aggregate with an errors list.
+      const id = error.id ?? error.errors?.[0]?.id;
+      assert.equal(id, path.join(root, "about.md"));
       return true;
     });
   });
