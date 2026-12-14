@@ -1,10 +1,13 @@
 import fg from "fast-glob";
 import matter from "gray-matter";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { FluxError } from "./errors.mjs";
 
 const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})-/;
+
+const toPosix = (file) => file.split(path.sep).join("/");
 const RESERVED_COLLECTIONS = new Set(["all", "root"]);
 
 /**
@@ -54,6 +57,14 @@ export async function scanSite({
     }
     byUrl.set(page.url, page);
     pages.push(page);
+
+    // Vite copies public/ into the output as is, so one file would replace the other.
+    if (publicDir && existsSync(path.join(publicDir, page.outputPath))) {
+      const publicFile = path.relative(root, path.join(publicDir, page.outputPath));
+      throw new FluxError(
+        `${page.inputPath} and ${toPosix(publicFile)} would both be ${page.outputPath}. Rename or remove one.`,
+      );
+    }
   }
 
   return {
@@ -67,7 +78,9 @@ export async function scanSite({
 
 async function readPage(root, inputPath, base) {
   const file = path.join(root, inputPath);
-  const raw = await fs.readFile(file, "utf8");
+  // Windows line endings (CRLF) become \n, so Markdown, Liquid and line
+  // numbers see the same text on every system.
+  const raw = (await fs.readFile(file, "utf8")).replace(/\r\n?/g, "\n");
 
   let parsed;
   try {
