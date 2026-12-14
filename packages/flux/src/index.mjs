@@ -18,7 +18,7 @@ export { FluxError };
 export function flux(options = {}) {
   let config;
   let root;
-  /** @type {Promise<{ site: any, render: Function }> | null} */
+  /** @type {Promise<{ site: any, render: Function, content: Function, byFile: Map<string, any> }> | null} */
   let state = null;
   /** The HTML entries the build started with. */
   let inputs = new Set();
@@ -34,12 +34,12 @@ export function flux(options = {}) {
         drafts: options.drafts,
         ignore: options.ignore,
       });
-      const render = await createRenderer(site, {
+      const { render, content } = await createRenderer(site, {
         markdown: options.markdown,
         warn: (message) => config.logger.warn(message),
       });
       const byFile = new Map(site.pages.map((page) => [htmlId(page), page]));
-      return { site, render, byFile };
+      return { site, render, content, byFile, view: null };
     })();
     // A failed scan is not cached: the next request or build tries again.
     current.catch(() => {
@@ -69,6 +69,21 @@ export function flux(options = {}) {
   return {
     name: "flux",
     enforce: "pre",
+
+    // For other plugins and vite.config.js: the site as Flux sees it.
+    api: {
+      /** @returns {Promise<import("./index").FluxSite>} */
+      async getSite() {
+        if (!config) {
+          throw new FluxError(
+            "getSite() needs Vite's resolved config. Call it in a plugin hook, such as generateBundle.",
+          );
+        }
+        const current = await load();
+        current.view ??= siteView(current.site, current.content);
+        return current.view;
+      },
+    },
 
     config(userConfig) {
       // Pages are separate HTML files, not a single-page app.
@@ -257,6 +272,50 @@ export function flux(options = {}) {
       return [];
     },
   };
+}
+
+/**
+ * A read-only copy of the site for other plugins. Pages look as they do in
+ * templates (page, post): frontmatter, url, date and inputPath. content()
+ * renders the page's content without its layout, once, when first called.
+ */
+function siteView(site, content) {
+  const views = new Map();
+  for (const page of site.pages) {
+    const view = structuredClone(page.data);
+    Object.defineProperty(view, "content", { value: () => content(page) });
+    views.set(page.data, readOnly(view));
+  }
+  const collections = {};
+  for (const [name, list] of Object.entries(site.collections)) {
+    collections[name] = Object.freeze(list.map((data) => views.get(data)));
+  }
+  return Object.freeze({
+    pages: Object.freeze([...views.values()]),
+    collections: Object.freeze(collections),
+    data: readOnly(structuredClone(site.data)),
+  });
+}
+
+/**
+ * Freeze a copy, all the way down. Freezing a Date doesn't stop setFullYear,
+ * so each read of a date gives a new copy: one plugin can't change the
+ * dates another one sees. YAML aliases can make loops, so each object is
+ * visited once.
+ */
+function readOnly(value, seen = new WeakSet()) {
+  if (!value || typeof value !== "object" || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) {
+    const item = value[key];
+    if (item instanceof Date) {
+      const time = item.getTime();
+      Object.defineProperty(value, key, { get: () => new Date(time), enumerable: true });
+    } else {
+      readOnly(item, seen);
+    }
+  }
+  return Object.freeze(value);
 }
 
 /** flux.config.js was the CLI's config file. Its options would now be ignored. */

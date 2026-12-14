@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { Feed } from "feed";
 import markedFootnote from "marked-footnote";
 import { build, createServer } from "vite";
 import { flux } from "../src/index.mjs";
@@ -310,6 +311,182 @@ describe("build", () => {
   });
 });
 
+describe("site API", () => {
+  const blog = {
+    "index.md": "# Home",
+    "about.md": "---\ntitle: About\n---\n# About",
+    "blog/2025-08-15-first.md": "---\ntitle: First\ntags: [a, b]\n---\n**One** at {{ page.url }}",
+    "blog/2025-08-20-second.md": "---\ntitle: Second\n---\nTwo",
+    "_data/site.json": '{ "name": "My Blog" }',
+    "_layouts/base.liquid": "<html><body>{{ content }}</body></html>",
+  };
+
+  /** Build with a plugin that calls getSite() in generateBundle. */
+  async function buildWith(files, viteConfig, generateBundle) {
+    const root = await site(files);
+    const fluxPlugin = flux();
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      ...viteConfig,
+      plugins: [
+        fluxPlugin,
+        {
+          name: "consumer",
+          apply: "build",
+          generateBundle(...args) {
+            return generateBundle.call(this, fluxPlugin.api, ...args);
+          },
+        },
+      ],
+    });
+    return root;
+  }
+
+  test("gives pages, collections and data, as templates see them", async () => {
+    let result;
+    await buildWith(blog, { base: "/docs/" }, async (api) => {
+      result = await api.getSite();
+    });
+    const { pages, collections, data } = result;
+
+    assert.deepEqual(
+      pages.map((page) => page.url),
+      ["/docs/about", "/docs/blog/first", "/docs/blog/second", "/docs/"],
+    );
+    assert.deepEqual(
+      collections.blog.map((post) => post.title),
+      ["Second", "First"],
+      "newest first",
+    );
+    const first = collections.blog[1];
+    assert.equal(first.inputPath, "blog/2025-08-15-first.md");
+    assert.deepEqual(first.tags, ["a", "b"]);
+    assert.ok(first.date instanceof Date);
+    assert.equal(data.site.name, "My Blog");
+
+    assert.equal(
+      await first.content(),
+      "<p><strong>One</strong> at /docs/blog/first</p>\n",
+      "no layout",
+    );
+    assert.equal(first.content(), first.content(), "rendered once");
+    assert.equal(JSON.stringify(first).includes("content"), false, "content() is not data");
+
+    assert.throws(() => {
+      first.title = "Changed";
+    }, TypeError);
+    assert.throws(() => {
+      first.tags.push("c");
+    }, TypeError);
+    assert.throws(() => {
+      data.site.name = "Changed";
+    }, TypeError);
+  });
+
+  test("dates are copies: one plugin can't change another's", async () => {
+    const files = {
+      ...blog,
+      "blog/2025-08-15-first.md":
+        "---\ntitle: First\nupdated: 2025-09-01\nhistory: [2025-01-01]\n---\nOne",
+    };
+    let first;
+    let again;
+    await buildWith(files, {}, async (api) => {
+      const post = (await api.getSite()).collections.blog[1];
+      post.date.setUTCFullYear(1999);
+      post.updated.setUTCFullYear(1999);
+      post.history[0].setUTCFullYear(1999);
+      first = post;
+      again = (await api.getSite()).collections.blog[1];
+    });
+    for (const post of [first, again]) {
+      assert.equal(post.date.toISOString(), "2025-08-15T00:00:00.000Z");
+      assert.equal(post.updated.toISOString(), "2025-09-01T00:00:00.000Z");
+      assert.equal(post.history[0].toISOString(), "2025-01-01T00:00:00.000Z");
+    }
+    assert.match(
+      JSON.stringify(first),
+      /"date":"2025-08-15T00:00:00\.000Z"/,
+      "dates still serialize",
+    );
+  });
+
+  test("frontmatter that refers to itself, through a YAML alias", async () => {
+    const files = { "index.md": "---\nnode: &node\n  name: loop\n  self: *node\n---\nHi" };
+    let node;
+    await buildWith(files, {}, async (api) => {
+      node = (await api.getSite()).pages[0].node;
+    });
+    assert.equal(node.self.self.name, "loop");
+    assert.ok(Object.isFrozen(node));
+  });
+
+  test("an RSS feed with the feed library, as in the docs", async () => {
+    const siteUrl = "https://example.com";
+    const root = await buildWith(blog, { base: "/docs/" }, async function (api) {
+      const { collections, data } = await api.getSite();
+      const home = new URL(this.environment.config.base, siteUrl).href;
+      const feed = new Feed({ title: data.site.name, id: home, link: home, copyright: "" });
+      for (const post of collections.blog.slice(0, 20)) {
+        const link = new URL(post.url, siteUrl).href;
+        feed.addItem({
+          title: post.title,
+          id: link,
+          link,
+          date: post.date,
+          content: await post.content(),
+        });
+      }
+      this.emitFile({ type: "asset", fileName: "feed.xml", source: feed.rss2() });
+    });
+
+    const xml = await read(root, "feed.xml");
+    assert.match(xml, /<title>My Blog<\/title>\s*<link>https:\/\/example\.com\/docs\/<\/link>/);
+    assert.match(
+      xml,
+      /<link>https:\/\/example\.com\/docs\/blog\/second<\/link>[\s\S]*<link>https:\/\/example\.com\/docs\/blog\/first<\/link>/,
+    );
+    assert.match(
+      xml,
+      /<content:encoded><!\[CDATA\[<p><strong>One<\/strong> at \/docs\/blog\/first<\/p>/,
+    );
+  });
+
+  test("works with the dev server, and sees changes", async () => {
+    const root = await site(blog);
+    const fluxPlugin = flux();
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [fluxPlugin],
+      server: { host: "127.0.0.1", port: 0 },
+    });
+    try {
+      await server.listen();
+      const before = await fluxPlugin.api.getSite();
+      assert.equal(before.collections.blog.length, 2);
+      assert.equal(await fluxPlugin.api.getSite(), before, "the same view until something changes");
+
+      await writeFiles(root, { "blog/2025-09-01-third.md": "---\ntitle: Third\n---\nThree" });
+      let after = before;
+      for (let i = 0; i < 100 && after.collections.blog.length === 2; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        after = await fluxPlugin.api.getSite();
+      }
+      assert.equal(after.collections.blog[0].title, "Third");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("says when it is called too early", async () => {
+    await assert.rejects(flux().api.getSite(), /needs Vite's resolved config/);
+  });
+});
+
 describe("errors are loud", () => {
   const fails = async (files, pattern) =>
     assert.rejects(buildSite(await site(files)), (error) => {
@@ -355,6 +532,17 @@ describe("errors are loud", () => {
       { "example.md": "# Example", "public/example.html": "<p>public</p>" },
       /example\.md and public\/example\.html would both be example\.html/,
     ));
+
+  test("frontmatter fields that Flux sets", async () => {
+    await fails(
+      { "index.md": "---\nurl: /custom\n---\nHi" },
+      /field "url" is reserved: Flux sets a page's URL[\s\S]*in index\.md/,
+    );
+    await fails(
+      { "index.md": "---\ncontent: Text\n---\nHi" },
+      /field "content" is reserved[\s\S]*in index\.md/,
+    );
+  });
 
   test("invalid JSON in _data", () =>
     fails(

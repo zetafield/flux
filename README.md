@@ -129,6 +129,10 @@ export default defineConfig({
 
 Code highlighting uses [Shiki](https://shiki.style/), which you install only if you use it: `npm install --save-dev shiki`.
 
+## Feeds, Sitemaps and Search
+
+Flux leaves these to established tools, and gives them your site. `flux().api.getSite()` returns the pages, collections and data, with each page's rendered content, for libraries such as [feed](https://github.com/jpmonette/feed). [Pagefind](https://pagefind.app/) adds search with no setup. See [Feeds, Sitemaps and Search](https://flux.zetafield.com/recipes).
+
 ## Deployment
 
 `npm run build` writes static files to `dist/`. Deploy them anywhere: Netlify, Vercel, Cloudflare Pages, GitHub Pages or your own server.
@@ -144,6 +148,7 @@ Code highlighting uses [Shiki](https://shiki.style/), which you install only if 
 - [Quick Start](https://flux.zetafield.com/quick-start)
 - [Core Concepts](https://flux.zetafield.com/concepts)
 - [Deploy Your Site](https://flux.zetafield.com/deploy)
+- [Feeds, Sitemaps and Search](https://flux.zetafield.com/recipes)
 - [Upgrading](https://flux.zetafield.com/upgrading)
 
 ## Contributing
