@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Feed } from "feed";
 import markedFootnote from "marked-footnote";
-import { build, createServer } from "vite";
+import { build, createServer, version as viteVersion } from "vite";
 import { flux } from "../src/index.mjs";
 
 const fixture = fileURLToPath(new URL("./fixtures/site", import.meta.url));
@@ -526,6 +526,17 @@ describe("errors are loud", () => {
       { "index.md": "---\nlayout: missing\n---\nHi" },
       /Layout "missing" not found[\s\S]*in index\.md/,
     ));
+
+  test("an input in the Vite config, named as the Vite version calls it", async () => {
+    const root = await site({ "index.md": "# Home", "other.html": "<p>Other</p>" });
+    const option = viteVersion.startsWith("7.") ? "rollupOptions" : "rolldownOptions";
+    const input = path.join(root, "other.html");
+    await assert.rejects(buildSite(root, {}, { build: { [option]: { input } } }), (error) => {
+      const message = error.message ?? error.errors?.[0]?.message;
+      assert.match(message, new RegExp(`Flux sets build\\.${option}\\.input from your content`));
+      return true;
+    });
+  });
 
   test("build errors point to the content file, not the generated HTML", async () => {
     const root = await site({ "about.md": "---\nlayout: missing\n---\nHi" });

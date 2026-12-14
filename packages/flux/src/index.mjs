@@ -110,8 +110,10 @@ export function flux(options = {}) {
     async options(rollupOptions) {
       if (config.command !== "build") return null;
       if (rollupOptions.input && !isDefaultInput(rollupOptions.input, root)) {
+        // Vite 8 (Rolldown) calls it build.rolldownOptions.
+        const option = this.meta.rolldownVersion ? "rolldownOptions" : "rollupOptions";
         throw new FluxError(
-          "Flux sets build.rollupOptions.input from your content. Remove it from the Vite config.",
+          `Flux sets build.${option}.input from your content. Remove it from the Vite config.`,
         );
       }
       const { site, byFile } = await load();

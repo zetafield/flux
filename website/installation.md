@@ -82,7 +82,7 @@ Flux needs three things: Vite, the plugin, and a page.
    # Hello
    ```
 
-The same steps add Flux to an existing Vite project. Flux builds every page from your content, so remove `build.rollupOptions.input` if your config sets it.
+The same steps add Flux to an existing Vite project. Flux builds every page from your content, so remove `build.rolldownOptions.input` (`build.rollupOptions.input` in Vite 7) if your config sets it.
 
 ## Requirements
 

@@ -14,11 +14,11 @@ jobs:
       matrix:
         include:
           - node: 20
-            vite: 7
-          - node: 24
-            vite: 7
+            vite: 8
           - node: 24
             vite: 8
+          - node: 24
+            vite: 7
     steps:
       - uses: actions/checkout@v4
 
@@ -31,9 +31,10 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      # New sites get Vite 8; the workspace itself is on Vite 7.
-      - if: matrix.vite != 7
-        run: pnpm --recursive --filter "./packages/*" add --save-dev vite@^${{ matrix.vite }}
+      # The workspace is on Vite 8, like new sites. Flux also supports Vite 7:
+      # test the packages and build the website with it.
+      - if: matrix.vite != 8
+        run: pnpm --recursive --filter "./packages/*" --filter ./website add --save-dev vite@^${{ matrix.vite }}
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm site:build
