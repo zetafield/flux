@@ -93,7 +93,7 @@ Markdown headings get ids the way GitHub makes them, so you can link to a sectio
 
 ### Liquid in Markdown
 
-Markdown pages can use Liquid too, for loops, includes and data. Liquid runs before Markdown, but never inside code: code blocks and inline code are always shown exactly as written.
+Markdown pages can use Liquid too, for loops, includes and data. Liquid runs before Markdown, but never inside code: code blocks and inline code are always shown exactly as written. Vite's `%BASE_URL%`-style replacements in HTML don't change them either.
 
 ## Template Variables
 

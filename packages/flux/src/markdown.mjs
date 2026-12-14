@@ -1,4 +1,4 @@
-import { Marked } from "marked";
+import { Marked, Renderer } from "marked";
 import { FluxError } from "./errors.mjs";
 
 /**
@@ -52,13 +52,25 @@ export function createMarkdown({
       walkTokens(token) {
         if (token.type === "code") return highlighter.load(languageOf(token.lang));
       },
-      renderer: {
-        code({ text, lang }) {
-          return highlighter.toHtml(text, languageOf(lang));
-        },
-      },
     });
   }
+
+  // Code is shown as written: Vite's HTML env replacement (%BASE_URL%,
+  // %MODE%, %VITE_*%) must not change it, so % is written as &#37;.
+  const plainRenderer = new Renderer();
+  marked.use({
+    renderer: {
+      code(token) {
+        const html = highlighter
+          ? highlighter.toHtml(token.text, languageOf(token.lang))
+          : plainRenderer.code(token);
+        return keepPercent(html);
+      },
+      codespan(token) {
+        return keepPercent(plainRenderer.codespan(token));
+      },
+    },
+  });
 
   // The site's own marked extensions come last, so they can replace any of the above.
   if (!Array.isArray(extensions)) {
@@ -129,6 +141,10 @@ function uniqueSlug(slug, seen) {
   }
   seen.set(result, 0);
   return result;
+}
+
+function keepPercent(html) {
+  return html.replaceAll("%", "&#37;");
 }
 
 function languageOf(infostring) {
