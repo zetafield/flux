@@ -6,3 +6,5 @@ pnpm-debug.log
 _site
 .dist
 .flux
+# create-flux test output
+packages/create-flux/test/.sites
