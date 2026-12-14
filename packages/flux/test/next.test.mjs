@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { build, createServer } from "vite";
+import { flux } from "../src/next/index.mjs";
+
+const fixture = fileURLToPath(new URL("./fixtures/site", import.meta.url));
+const tempDirs = [];
+
+after(() => Promise.all(tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true }))));
+
+/** Copy the fixture to a temp folder, plus a fake package in node_modules. */
+async function copyFixture() {
+  const root = await tempDir();
+  await fs.cp(fixture, root, { recursive: true });
+  await writeFiles(root, {
+    "node_modules/fake-normalize/normalize.css": "html { margin: 0; }",
+  });
+  return root;
+}
+
+async function tempDir() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "flux-test-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function writeFiles(root, files) {
+  for (const [file, content] of Object.entries(files)) {
+    await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await fs.writeFile(path.join(root, file), content);
+  }
+}
+
+async function site(files) {
+  const root = await tempDir();
+  await writeFiles(root, files);
+  return root;
+}
+
+function buildSite(root, options) {
+  return build({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [flux(options)],
+  });
+}
+
+const read = (root, file) => fs.readFile(path.join(root, "dist", file), "utf8");
+
+describe("build", () => {
+  let root;
+  before(async () => {
+    root = await copyFixture();
+    await buildSite(root, { markdown: { highlight: true } });
+  });
+
+  test("writes one HTML file per page, and nothing else from content", async () => {
+    const files = await fs.readdir(path.join(root, "dist"), { recursive: true });
+    const html = files.filter((f) => f.endsWith(".html")).sort();
+    assert.deepEqual(html, [
+      "about.html",
+      "blog/index.html",
+      "blog/second.html",
+      "blog/welcome.html",
+      "code.html",
+      "index.html",
+      "raw.html", // from public/
+    ]);
+  });
+
+  test("leaves no temp folder behind", () => {
+    assert.equal(existsSync(path.join(root, "_temp")), false);
+    assert.equal(existsSync(path.join(root, ".flux")), false);
+  });
+
+  test("bundles CSS from anywhere in the project, including node_modules", async () => {
+    const index = await read(root, "index.html");
+    assert.doesNotMatch(index, /node_modules/);
+    const css = index.match(/href="\/(assets\/main-[\w-]+\.css)"/);
+    assert.ok(css, "main stylesheet is hashed");
+    const bundled = await read(root, css[1]);
+    assert.match(bundled, /margin:0/, "normalize.css from node_modules");
+    assert.match(bundled, /color:#639/, "assets/css/main.css (rebeccapurple, minified)");
+
+    const about = await read(root, "about.html");
+    assert.doesNotMatch(about, /\/styles\/extra\.css/, "styles/extra.css outside assets/");
+  });
+
+  test("copies public/ as-is, without running Liquid", async () => {
+    assert.equal((await read(root, "raw.html")).trim(), "<p>{{ not liquid }}</p>");
+    assert.equal((await read(root, "robots.txt")).trim(), "User-agent: *");
+  });
+
+  test("renders layouts, includes, nested data and page.url", async () => {
+    const welcome = await read(root, "blog/welcome.html");
+    assert.match(welcome, /<title>Welcome - Fixture Site<\/title>/);
+    assert.match(welcome, /<time datetime="2025-08-15">August 15, 2025<\/time>/);
+    assert.match(welcome, /<p class="author">Zhe<\/p>/);
+    assert.match(await read(root, "index.html"), /<a href="\/" aria-current="page">/);
+  });
+
+  test("strips date prefixes in any folder; frontmatter date wins", async () => {
+    const index = await read(root, "index.html");
+    const links = [...index.matchAll(/<a href="(\/blog\/[^"]*)">[^<]*<\/a> \(([\d-]+)\)/g)];
+    assert.deepEqual(
+      links.map((m) => [m[1], m[2]]),
+      [
+        ["/blog/second", "2025-09-01"],
+        ["/blog/welcome", "2025-08-15"],
+      ],
+    );
+  });
+
+  test("a folder's index page is not part of its own collection", async () => {
+    assert.match(await read(root, "blog/index.html"), /<p>2 posts<\/p>/);
+  });
+
+  test("never runs Liquid inside code", async () => {
+    const code = (await read(root, "code.html")).replace(/<\/?span[^>]*>/g, "");
+    assert.match(code, /Rendered: Code/);
+    assert.match(code, /<code>\{\{ page.title \}\}<\/code> and <code>\{% if x %\}<\/code>/);
+    assert.match(code, /\{\{ page.title \}\}\n\{% for x in y %\}\{% endfor %\}/, "``` fence");
+    assert.match(code, /&#x3C;p>\{\{ page.title \}\}&#x3C;\/p>/, "~~~ fence");
+    assert.match(code, /const t = "\{\{ page.title \}\}";/, "code in a list");
+    assert.match(code, /\{% raw %\}\{\{ quoted \}\}/, "code in a blockquote");
+    assert.match(code, /```\n\{\{ nested \}\}\n```/, "```` fence");
+  });
+
+  test("highlights code with Shiki", async () => {
+    assert.match(
+      await read(root, "code.html"),
+      /class="shiki shiki-themes github-light github-dark"/,
+    );
+  });
+
+  test("includes drafts when asked", async () => {
+    const drafts = await copyFixture();
+    await buildSite(drafts, { drafts: true });
+    assert.match(await read(drafts, "blog/_draft.html"), /Not published/);
+  });
+});
+
+describe("errors are loud", () => {
+  const fails = async (files, pattern) =>
+    assert.rejects(buildSite(await site(files)), (error) => {
+      assert.match(error.message, pattern);
+      return true;
+    });
+
+  test("missing layout", () =>
+    fails(
+      { "index.md": "---\nlayout: missing\n---\nHi" },
+      /Layout "missing" not found[\s\S]*in index\.md/,
+    ));
+
+  test("build errors point to the content file, not the generated HTML", async () => {
+    const root = await site({ "about.md": "---\nlayout: missing\n---\nHi" });
+    await assert.rejects(buildSite(root), (error) => {
+      assert.equal(error.id, path.join(root, "about.md"));
+      return true;
+    });
+  });
+
+  test("no layout needed when there is no base layout", async () => {
+    const root = await site({ "index.html": "<!doctype html><title>Plain</title><p>Hi</p>" });
+    await buildSite(root);
+    assert.match(await read(root, "index.html"), /<p>Hi<\/p>/);
+  });
+
+  test("two files with the same URL", () =>
+    fails({ "about.md": "a", "about.html": "b" }, /same URL \/about: about\.html and about\.md/));
+
+  test("invalid JSON in _data", () =>
+    fails(
+      { "index.md": "Hi", "_data/site.json": "{ nope" },
+      /Invalid JSON[\s\S]*_data\/site\.json/,
+    ));
+
+  test("Liquid syntax error names the page", () =>
+    fails({ "index.md": "{% if %}" }, /in index\.md/));
+
+  test("unknown Liquid filter", () =>
+    fails({ "index.md": "{{ 'x' | nope }}" }, /undefined filter: nope/));
+
+  test("invalid date", () =>
+    fails({ "index.md": "---\ndate: someday\n---\nHi" }, /Invalid date "someday"/));
+
+  test("no pages", () => fails({ "README.md": "# Only a readme" }, /No pages found/));
+});
+
+describe("dev server", () => {
+  let server;
+  let base;
+
+  before(async () => {
+    const root = await copyFixture();
+    server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [flux()],
+      server: { host: "127.0.0.1" },
+    });
+    await server.listen();
+    base = server.resolvedUrls.local[0];
+  });
+
+  after(() => server?.close());
+
+  const get = async (url) => {
+    const res = await fetch(new URL(url, base));
+    return { status: res.status, body: await res.text() };
+  };
+
+  /** Wait for the file watcher to pick up a change. */
+  const until = async (url, status) => {
+    let res;
+    for (let i = 0; i < 40; i++) {
+      res = await get(url);
+      if (res.status === status) return res;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.fail(`${url} returned ${res.status}, expected ${status}`);
+  };
+
+  test("serves pages at the same URLs as the build", async () => {
+    for (const url of ["/", "/about", "/blog/", "/blog/welcome", "/blog/second", "/code"]) {
+      const { status, body } = await get(url);
+      assert.equal(status, 200, url);
+      assert.match(body, /\/@vite\/client/, `${url} has the live reload client`);
+    }
+  });
+
+  test("accepts /about/, /about.html and /blog", async () => {
+    for (const url of ["/about/", "/about.html", "/blog"]) {
+      assert.equal((await get(url)).status, 200, url);
+    }
+  });
+
+  test("does not serve drafts or README.md", async () => {
+    assert.equal((await get("/blog/_draft")).status, 404);
+    assert.equal((await get("/README")).status, 404);
+  });
+
+  test("serves public/ as-is", async () => {
+    assert.equal((await get("/raw.html")).body.trim(), "<p>{{ not liquid }}</p>");
+  });
+
+  test("sees new pages without a restart", async () => {
+    await writeFiles(server.config.root, { "new.md": "---\ntitle: New\n---\nFresh" });
+    await until("/new", 200);
+  });
+
+  test("shows page errors in Vite's error overlay, naming the file", async () => {
+    const root = server.config.root;
+    await writeFiles(root, { "broken.md": "---\nlayout: nope\n---\nHi" });
+    const { body } = await until("/broken", 500);
+    assert.match(body, /ErrorOverlay/);
+    assert.match(body, /Layout \\"nope\\" not found/);
+    assert.ok(
+      body.includes(JSON.stringify(path.join(root, "broken.md"))),
+      "overlay names the file",
+    );
+
+    await writeFiles(root, { "broken.md": "---\nlayout: false\n---\nFixed" });
+    await until("/broken", 200);
+  });
+
+  test("a broken site still serves Vite's client and assets", async () => {
+    const root = server.config.root;
+    await writeFiles(root, { "_data/bad.json": "{ nope" });
+    const { body } = await until("/", 500);
+    assert.match(body, /Invalid JSON/);
+    assert.equal((await get("/@vite/client")).status, 200);
+    assert.equal((await get("/assets/css/main.css")).status, 200);
+
+    await fs.rm(path.join(root, "_data/bad.json"));
+    await until("/", 200);
+  });
+});
