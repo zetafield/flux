@@ -34,14 +34,16 @@ Then run `vite`, `vite build` and `vite preview`.
 
 | Option                | Default          | Description                                               |
 | --------------------- | ---------------- | --------------------------------------------------------- |
-| `markdown.highlight`  | `false`          | Highlight code blocks with Shiki                          |
+| `markdown.highlight`  | `false`          | Highlight code blocks with Shiki (install `shiki`)        |
 | `markdown.themeLight` | `"github-light"` | Shiki theme for light mode                                |
 | `markdown.themeDark`  | `"github-dark"`  | Shiki theme for dark mode                                 |
 | `markdown.theme`      |                  | One Shiki theme for both modes                            |
 | `drafts`              | `false`          | Include drafts (files that start with `_`)                |
 | `ignore`              | `[]`             | More globs, relative to the Vite root, that are not pages |
 
-Upgrading from 0.2? See [Upgrading](https://flux.zetafield.com/upgrading).
+Code highlighting needs [Shiki](https://shiki.style/): `npm install --save-dev shiki`. Sites without it stay smaller.
+
+Upgrading from an earlier version? See [Upgrading](https://flux.zetafield.com/upgrading).
 
 ## Documentation
 

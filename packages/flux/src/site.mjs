@@ -86,6 +86,8 @@ async function readPage(root, inputPath) {
     url,
     type: ext === ".md" ? "markdown" : "html",
     body: parsed.content,
+    // Lines before the body (the frontmatter), so errors can give file line numbers.
+    bodyOffset: raw.slice(0, raw.length - parsed.content.length).split("\n").length - 1,
     data: { ...parsed.data, url, date, inputPath },
   };
 }

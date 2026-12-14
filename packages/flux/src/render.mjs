@@ -9,9 +9,10 @@ const DEFAULT_LAYOUT = "base";
 
 /**
  * Renders pages from a site model. Create one per scan: templates are parsed
- * once and cached for the life of the renderer.
+ * once and cached for the life of the renderer. Resolves once everything it
+ * needs is loaded, so a missing Shiki is reported before any page renders.
  */
-export function createRenderer(site, { markdown: markdownOptions = {}, warn } = {}) {
+export async function createRenderer(site, { markdown: markdownOptions = {}, warn } = {}) {
   const templateDirs = TEMPLATE_DIRS.map((dir) => path.join(site.root, dir)).filter((dir) =>
     existsSync(dir),
   );
@@ -28,6 +29,7 @@ export function createRenderer(site, { markdown: markdownOptions = {}, warn } = 
   });
 
   const markdown = createMarkdown({ ...markdownOptions, warn });
+  await markdown.ready;
 
   function findTemplate(name) {
     const file = name.endsWith(".liquid") ? name : `${name}.liquid`;
@@ -40,12 +42,20 @@ export function createRenderer(site, { markdown: markdownOptions = {}, warn } = 
   return async function renderPage(page) {
     const context = { data: site.data, collections: site.collections, page: page.data };
 
+    // Liquid only sees the body. Blank lines in place of the frontmatter make
+    // the line numbers in its errors match the file.
+    const padding = "\n".repeat(page.bodyOffset);
+    const renderLiquid = async (source) => {
+      const output = await liquid.parseAndRender(padding + source, context);
+      return output.startsWith(padding) ? output.slice(padding.length) : output;
+    };
+
     let content;
     try {
       content =
         page.type === "markdown"
-          ? await markdown.render(page.body, (source) => liquid.parseAndRender(source, context))
-          : await liquid.parseAndRender(page.body, context);
+          ? await markdown.render(page.body, renderLiquid)
+          : await renderLiquid(page.body);
     } catch (error) {
       throw inFile(error, page.inputPath);
     }

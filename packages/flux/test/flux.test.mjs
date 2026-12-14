@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { build, createServer } from "vite";
 import { flux } from "../src/index.mjs";
 
@@ -175,6 +177,14 @@ describe("errors are loud", () => {
     assert.match(await read(root, "index.html"), /<p>Hi<\/p>/);
   });
 
+  test("frontmatter leaves no blank lines in the output", async () => {
+    const root = await site({
+      "index.html": "---\ntitle: Plain\nlayout: false\n---\n<!doctype html><title>Plain</title>",
+    });
+    await buildSite(root);
+    assert.match(await read(root, "index.html"), /^<!doctype html>/);
+  });
+
   test("two files with the same URL", () =>
     fails({ "about.md": "a", "about.html": "b" }, /same URL \/about: about\.html and about\.md/));
 
@@ -186,6 +196,28 @@ describe("errors are loud", () => {
 
   test("Liquid syntax error names the page", () =>
     fails({ "index.md": "{% if %}" }, /in index\.md/));
+
+  test("Liquid errors give the line in the file, after frontmatter and code", () =>
+    fails(
+      {
+        "index.md": [
+          "---", // 1
+          "title: Lines", // 2
+          "---", // 3
+          "", // 4
+          "```js", // 5
+          "const a = 1;", // 6
+          "const b = 2;", // 7
+          "```", // 8
+          "", // 9
+          "Broken: {{ page.title | nope }}", // 10
+        ].join("\n"),
+      },
+      /undefined filter: nope, line:10, col:9/,
+    ));
+
+  test("Liquid errors in HTML pages give the line in the file", () =>
+    fails({ "index.html": "---\ntitle: Lines\n---\n<p>ok</p>\n{% if %}" }, /line:5, col:6/));
 
   test("unknown Liquid filter", () =>
     fails({ "index.md": "{{ 'x' | nope }}" }, /undefined filter: nope/));
@@ -200,6 +232,41 @@ describe("errors are loud", () => {
       { "index.md": "Hi", "flux.config.js": "export default {}" },
       /flux\.config\.js is no longer used\. Move its options into vite\.config\.js/,
     ));
+});
+
+describe("Shiki is optional", () => {
+  // Build in a separate Node process where Shiki can't be imported.
+  const buildWithoutShiki = (root, options) =>
+    promisify(execFile)(process.execPath, [
+      "--import",
+      fileURLToPath(new URL("./helpers/without-shiki.mjs", import.meta.url)),
+      "--input-type=module",
+      "-e",
+      `
+        import { build } from ${JSON.stringify(import.meta.resolve("vite"))};
+        import { flux } from ${JSON.stringify(new URL("../src/index.mjs", import.meta.url).href)};
+        await build({
+          root: ${JSON.stringify(root)},
+          configFile: false,
+          logLevel: "silent",
+          plugins: [flux(${JSON.stringify(options)})],
+        });
+      `,
+    ]);
+
+  test("sites without highlighting don't need it", async () => {
+    const root = await site({ "index.md": "```js\nconst a = 1;\n```" });
+    await buildWithoutShiki(root, {});
+    assert.match(await read(root, "index.html"), /<code class="language-js">/);
+  });
+
+  test("highlighting without Shiki says how to install it, even with no code", async () => {
+    const root = await site({ "index.md": "No code here" });
+    await assert.rejects(buildWithoutShiki(root, { markdown: { highlight: true } }), (error) => {
+      assert.match(error.stderr, /needs Shiki\. Install it: npm install --save-dev shiki/);
+      return true;
+    });
+  });
 });
 
 describe("dev server", () => {
@@ -226,10 +293,10 @@ describe("dev server", () => {
     return { status: res.status, body: await res.text() };
   };
 
-  /** Wait for the file watcher to pick up a change. */
+  /** Wait up to 5 seconds for the file watcher to pick up a change. */
   const until = async (url, status) => {
     let res;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 100; i++) {
       res = await get(url);
       if (res.status === status) return res;
       await new Promise((resolve) => setTimeout(resolve, 50));
