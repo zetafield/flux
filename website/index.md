@@ -29,6 +29,6 @@ export default defineConfig({
 
 ## Getting Started
 
-Start with [installation](/installation) or jump into the [quick start guide](/quick-start). Coming from Flux 0.2? See [Upgrading](/upgrading).
+Start with [installation](/installation) or jump into the [quick start guide](/quick-start). Coming from an earlier version? See [Upgrading](/upgrading).
 
 Build your first site in minutes and learn web development concepts along the way.

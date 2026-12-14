@@ -440,8 +440,18 @@ sub { vertical-align: sub; }
 }
 
 /* Shiki theme switching (recommended by Shiki docs) */
+.shiki span {
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
+}
 [data-theme="dark"] .shiki,
 [data-theme="dark"] .shiki span {
   background-color: var(--shiki-dark-bg) !important;
   color: var(--shiki-dark) !important;
+}
+[data-theme="dark"] .shiki span {
+  font-style: var(--shiki-dark-font-style);
+  font-weight: var(--shiki-dark-font-weight);
+  text-decoration: var(--shiki-dark-text-decoration);
 }

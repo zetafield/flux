@@ -19,14 +19,17 @@ export function createMarkdown({ highlight = false, themeLight, themeDark, theme
   if (highlighter) {
     marked.use({
       renderer: {
-        code(code, infostring) {
-          return highlighter.toHtml(code, languageOf(infostring));
+        code({ text, lang }) {
+          return highlighter.toHtml(text, languageOf(lang));
         },
       },
     });
   }
 
   return {
+    /** Settles once Shiki is loaded, or rejects if it can't be. */
+    ready: highlighter ? highlighter.ready : Promise.resolve(),
+
     /**
      * @param {string} source Markdown, before Liquid
      * @param {(source: string) => Promise<string>} renderLiquid
@@ -82,18 +85,21 @@ function protectCode(marked, source) {
   let masked = "";
   let last = 0;
   for (const [start, end] of ranges) {
-    masked += source.slice(last, start) + placeholder(code.length);
-    code.push(source.slice(start, end));
+    const text = source.slice(start, end);
+    masked += source.slice(last, start) + placeholder(code.length, text);
+    code.push(text);
     last = end;
   }
   masked += source.slice(last);
 
-  const pattern = /\u0000flux-code-(\d+)\u0000/g;
+  const pattern = /\u0000flux-code-(\d+)\n*\u0000/g;
   return { masked, restore: (s) => s.replace(pattern, (_, i) => code[Number(i)]) };
 }
 
-function placeholder(index) {
-  return `\u0000flux-code-${index}\u0000`;
+/** As many lines as the code it stands for, so Liquid's line numbers stay right. */
+function placeholder(index, text) {
+  const newlines = text.split("\n").length - 1;
+  return `\u0000flux-code-${index}${"\n".repeat(newlines)}\u0000`;
 }
 
 /**
@@ -125,12 +131,15 @@ function createHighlighter({ light, dark, warn = console.warn }) {
 
   let shiki;
   const unknown = new Set();
-  const ready = import("shiki").then(async (mod) => {
+  const ready = importShiki().then(async (mod) => {
     shiki = await mod.createHighlighter({ themes: [light, dark], langs: [] });
     return mod;
   });
+  // Failures aren't kept: after installing Shiki, the next load tries again.
+  ready.catch(() => highlighters.delete(key));
 
   const highlighter = {
+    ready,
     async load(languages) {
       const { bundledLanguages } = await ready;
       const loaded = new Set(shiki.getLoadedLanguages());
@@ -155,4 +164,19 @@ function createHighlighter({ light, dark, warn = console.warn }) {
 
   highlighters.set(key, highlighter);
   return highlighter;
+}
+
+/** Shiki is an optional peer dependency, only needed with markdown.highlight. */
+async function importShiki() {
+  try {
+    return await import("shiki");
+  } catch (error) {
+    if (error?.code === "ERR_MODULE_NOT_FOUND" && error.message.includes("'shiki'")) {
+      throw new FluxError(
+        "Code highlighting (markdown.highlight) needs Shiki. Install it: npm install --save-dev shiki",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 }

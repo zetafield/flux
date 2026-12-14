@@ -31,7 +31,7 @@ export function flux(options = {}) {
         drafts: options.drafts,
         ignore: options.ignore,
       });
-      const render = createRenderer(site, {
+      const render = await createRenderer(site, {
         markdown: options.markdown,
         warn: (message) => config.logger.warn(message),
       });
@@ -196,9 +196,15 @@ function looksLikePage(pathname) {
   return !last.includes(".") || last.endsWith(".html");
 }
 
-/** Point the error at the content file, so the overlay and build log name it. */
+/**
+ * Point the error at the content file, and at the line for Liquid errors, so
+ * the overlay and build log name it.
+ */
 function withSourceFile(error, root) {
-  if (error instanceof FluxError && error.file) error.id = path.join(root, error.file);
+  if (!(error instanceof FluxError) || !error.file) return error;
+  error.id = path.join(root, error.file);
+  const position = error.cause?.token?.getPosition?.();
+  if (position) error.loc = { file: error.id, line: position[0], column: position[1] };
   return error;
 }
 

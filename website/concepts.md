@@ -171,7 +171,7 @@ export default defineConfig({
   plugins: [
     flux({
       markdown: {
-        // Code highlighting with Shiki
+        // Code highlighting, with Shiki installed
         highlight: true,
         themeLight: "light-plus",
         themeDark: "tokyo-night",
@@ -185,6 +185,26 @@ export default defineConfig({
   ],
 });
 ```
+
+Code highlighting uses [Shiki](https://shiki.style/). It's a separate install, so sites that don't highlight code stay smaller:
+
+```bash
+npm install --save-dev shiki
+```
+
+If `highlight` is on and Shiki isn't installed, Flux stops and tells you to install it.
+
+Shiki gives each token's color directly, but italic, bold and underline come as CSS variables, one set per theme. Add this to your CSS so they show:
+
+```css
+.shiki span {
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
+}
+```
+
+For dark mode, use the matching `--shiki-dark-…` variables, plus `--shiki-dark` for the color and `--shiki-dark-bg` for the background. The [Shiki docs](https://shiki.style/guide/dual-themes) show the full setup.
 
 ## Development and Production
 

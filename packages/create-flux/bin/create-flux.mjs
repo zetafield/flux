@@ -15,8 +15,14 @@ const __dirname = path.dirname(__filename);
 const templatesDir = path.resolve(__dirname, "../templates");
 const TEMPLATES = ["empty", "minimal", "blog"];
 
-// Keep in step with the vite range in @zetafield/flux's peerDependencies.
+// Keep in step with the vite and shiki ranges in @zetafield/flux's peerDependencies.
 const VITE_VERSION = "^8.0.0";
+const SHIKI_VERSION = "^4.0.0";
+
+// Extra devDependencies by template. The blog template highlights code, which needs Shiki.
+const TEMPLATE_DEV_DEPENDENCIES = {
+  blog: { shiki: SHIKI_VERSION },
+};
 
 // Files that may contain {{PROJECT_NAME}} placeholders. Everything else,
 // such as images, is copied byte for byte.
@@ -123,6 +129,7 @@ async function createTemplateContent(dir, options) {
       },
       devDependencies: {
         "@zetafield/flux": fluxVersion,
+        ...TEMPLATE_DEV_DEPENDENCIES[template],
         vite: VITE_VERSION,
       },
     };
@@ -257,9 +264,11 @@ cli
         }
       }
 
+      // Without prompts, the folder names the project: my-blog stays my-blog.
+      const projectName = dir ? path.basename(targetPath) : "My Flux Site";
       await scaffold(target, {
-        projectName: "My Flux Site",
-        packageName: toKebabCase("My Flux Site"),
+        projectName,
+        packageName: toKebabCase(projectName),
         description: "A static site built with Flux",
         template: flags.template ?? "minimal",
       });
