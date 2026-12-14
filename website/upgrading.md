@@ -1,0 +1,120 @@
+---
+title: Upgrading from 0.2
+---
+
+Flux 0.3 is a [Vite](https://vite.dev) plugin. The `flux` command and `flux.config.js` are gone: you add `flux()` to `vite.config.js` and use Vite's own commands. Your content, layouts and data stay as they are.
+
+## 1. Install Vite and the New Flux
+
+```bash
+npm install --save-dev vite @zetafield/flux@latest
+```
+
+## 2. Update the Scripts
+
+In `package.json`:
+
+```json
+{
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  }
+}
+```
+
+## 3. Move `flux.config.js` to `vite.config.js`
+
+Flux's options go into `flux()`. Whatever was under the `vite` key moves to the top level.
+
+Before, `flux.config.js`:
+
+```js
+import { defineConfig } from "@zetafield/flux";
+import tailwind from "@tailwindcss/vite";
+
+export default defineConfig({
+  markdown: { highlight: true },
+  vite: {
+    plugins: [tailwind()],
+  },
+});
+```
+
+After, `vite.config.js`:
+
+```js
+import tailwind from "@tailwindcss/vite";
+import { flux } from "@zetafield/flux";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [flux({ markdown: { highlight: true } }), tailwind()],
+});
+```
+
+Then delete `flux.config.js`. Until you do, Flux stops with a message, so options are never ignored without you knowing.
+
+## 4. Check the Output Folder and Ports
+
+The build now goes to Vite's `dist/` instead of `_site/`. Either update your host's output directory setting, or keep `_site`:
+
+```js
+export default defineConfig({
+  plugins: [flux()],
+  build: { outDir: "_site" },
+});
+```
+
+In `.gitignore`, replace `_site` and `_temp` with `dist`.
+
+The dev server now runs at `http://localhost:5173` and the preview at `http://localhost:4173`. To keep the old ports, set `server.port: 3589` and `preview.port: 4589`.
+
+## 5. Drafts
+
+`flux dev --draft` is now an option:
+
+```js
+flux({ drafts: process.env.DRAFTS === "1" });
+```
+
+Preview drafts with `DRAFTS=1 npm run dev`.
+
+## What Else Changed
+
+### URLs of dated posts in folders
+
+Date prefixes are now removed in every folder, not only at the root. `blog/2025-08-15-welcome.md` moves from `/blog/2025-08-15-welcome` to `/blog/welcome`. If people link to the old URLs, add redirects on your host.
+
+### Dates
+
+- `page.date` is now always a date, so `{{ page.date }}` prints a long date string. Format it with the `date` filter: `{{ page.date | date: '%B %d, %Y' }}`.
+- A `date` in the frontmatter now overrides the date in the filename.
+
+### Pages
+
+- `README.md` at the root of the project is no longer a page.
+- HTML files in `public/` are no longer pages. They are copied as-is.
+- A folder's own index page, like `blog/index.md`, is no longer part of `collections.blog`.
+
+### Data
+
+Files in folders under `_data/` become nested objects: `_data/blog/authors.json` is `data.blog.authors`, not `data["blog.authors"]`.
+
+### Templates
+
+`page.url` is now available in templates, so checks like `{% if page.url == item.url %}` work.
+
+### Errors
+
+Some mistakes that used to be ignored now stop the build and name the file:
+
+- A layout named in the frontmatter that doesn't exist. Pages without a `layout` still fall back to no layout when `_layouts/base.liquid` is missing.
+- An unknown Liquid filter
+- Two files with the same URL
+- Invalid JSON in `_data/` or an invalid date
+
+### Assets
+
+Every stylesheet, script and image a page refers to is now processed by Vite, wherever it lives, not only files in `assets/`. Built assets go to `dist/assets/` with hashed names.

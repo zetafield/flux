@@ -2,108 +2,114 @@
 title: Deploy Your Site
 ---
 
-Deploy your Flux site to any platform that hosts static files.
+A Flux site is static files, so it deploys anywhere that hosts them.
 
 ## Build Your Site
 
-Create the production build:
-
 ```bash
 npm run build
 ```
 
-This generates a `_site/` folder containing your optimized website files.
+This creates a `dist/` folder with your site. To change the folder, set [`build.outDir`](https://vite.dev/config/build-options#build-outdir) in `vite.config.js`.
 
-## Deployment Platforms
-
-### Netlify
-
-1. Push your code to GitHub/GitLab
-2. Connect your repository to Netlify
-3. Set build command: `npm run build`
-4. Set publish directory: `_site`
-5. Deploy
-
-Netlify handles builds and deployments automatically.
-
-### Vercel
-
-1. Connect your GitHub repository
-2. Vercel detects the static site configuration
-3. Builds and deploys on each commit
-
-### Cloudflare Pages
-
-1. Connect your Git repository
-2. Build command: `npm run build`
-3. Output directory: `_site`
-4. Deploy to global CDN
-
-### GitHub Pages
-
-1. Enable GitHub Pages in repository settings
-2. Choose deployment source (branch or GitHub Actions)
-3. Configure build workflow if using GitHub Actions
-
-### Your Own Server
-
-Copy the `_site/` folder to your web server:
-
-```bash
-npm run build
-rsync -av _site/ user@yourserver.com:/var/www/html/
-```
-
-## Automated Deployments
-
-Most platforms deploy automatically when you push to your main branch.
-
-For custom deployment workflows, use GitHub Actions:
-
-```yaml
-# .github/workflows/deploy.yml
-name: Deploy Site
-on:
-  push:
-    branches: [main]
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
-        with:
-          node-version: "18"
-      - run: npm install
-      - run: npm run build
-      # Add deployment steps
-```
-
-## Custom Domains
-
-1. Configure custom domain in platform settings
-2. Update DNS records to point to hosting provider
-3. Enable HTTPS (usually automatic)
-
-## Testing Before Deployment
-
-Test your production build locally:
+## Test Before Deploying
 
 ```bash
 npm run build
 npm run preview
 ```
 
-This serves your built site locally to catch issues before deployment.
+This serves the built site at `http://localhost:4173`, so you can check it before it goes live.
+
+## Hosting Platforms
+
+### Netlify
+
+1. Push your code to GitHub or GitLab
+2. Connect the repository to Netlify
+3. Build command: `npm run build`
+4. Publish directory: `dist`
+
+### Vercel
+
+1. Connect your repository
+2. Vercel detects Vite and sets the build command and output directory
+3. Every push deploys
+
+### Cloudflare Pages
+
+1. Connect your repository
+2. Build command: `npm run build`
+3. Output directory: `dist`
+
+### GitHub Pages
+
+Build and deploy with GitHub Actions:
+
+```yaml
+# .github/workflows/deploy.yml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+```
+
+In the repository's settings, set the Pages source to **GitHub Actions**.
+
+### Your Own Server
+
+Copy `dist/` to your server:
+
+```bash
+npm run build
+rsync -av dist/ user@yourserver.com:/var/www/html/
+```
+
+## Page URLs
+
+Each page is built to an HTML file: `about.md` becomes `about.html`, which your links reach as `/about`. Netlify, Vercel, Cloudflare Pages and GitHub Pages serve `about.html` at `/about` without any setup.
+
+On your own server, tell the web server to try the `.html` file. For nginx:
+
+```nginx
+location / {
+  try_files $uri $uri.html $uri/ =404;
+}
+```
+
+## Custom Domains
+
+1. Add the domain in your platform's settings
+2. Point your DNS records to the platform
+3. Turn on HTTPS (usually automatic)
 
 ## Troubleshooting
 
-**Broken assets**: Check that asset paths are correct and files exist in the build output.
+**A page returns 404 on your own server**: add the `.html` rule from [Page URLs](#page-urls).
 
-**404 errors**: Verify routing configuration and that all pages are properly built.
+**Missing styles or scripts**: run `npm run build` and `npm run preview` locally. Assets that work in development also work in the build, so a difference usually means the build ran with different files.
 
-**Build failures**: Ensure all dependencies are in `package.json` and the build runs locally.
-
-## Summary
-
-Flux generates static files that deploy anywhere. Choose a platform, configure the build settings, and deploy your site.
+**The build fails**: Flux names the file that caused the error. Run `npm run build` locally to see the full message.

@@ -2,66 +2,47 @@
 title: Core Concepts
 ---
 
-Understanding how Flux works will help you build sites efficiently.
+Flux is a content layer for Vite. It turns Markdown and HTML into pages, and Vite does everything else: the dev server, bundling, CSS, images and the build. If Vite or a Vite plugin can do something, Flux leaves it to them.
 
 ## File-Based Routing
 
-Flux creates pages from your file structure. Add a `.md` or `.html` file anywhere in your project and it becomes a page with a corresponding URL.
-
-### How URLs Are Generated
-
-The file path determines the URL:
+Every `.md` and `.html` file in your project becomes a page. Its path becomes the URL:
 
 - `index.md` → `/`
 - `about.md` → `/about`
 - `blog/index.md` → `/blog/`
-- `blog/my-post.md` → `/blog/my-post`
-- `projects/web-app.md` → `/projects/web-app`
+- `blog/2025-08-15-my-post.md` → `/blog/my-post`
+- `docs/advanced/config.md` → `/docs/advanced/config`
 
-### Index Files
+Each page is built to an HTML file with the same path: `about.md` becomes `about.html`, and `blog/index.md` becomes `blog/index.html`.
 
-Files named `index.md` or `index.html` become the default page for that directory:
+These files are not pages:
 
-```
-blog/
-├── index.md        # /blog/
-├── first-post.md   # /blog/first-post
-└── second-post.md  # /blog/second-post
-```
+- `README.md` at the root of the project
+- Anything in `public/`, `node_modules/` or the build output (`dist/`)
+- Anything in a folder that starts with `_`, such as `_layouts/` and `_data/`
+- Drafts: files that start with `_`, unless drafts are turned on
 
-### Nested Directories
-
-Create nested URLs by organizing files in folders:
-
-```
-docs/
-├── index.md           # /docs/
-├── getting-started.md # /docs/getting-started
-└── advanced/
-    ├── index.md       # /docs/advanced/
-    └── config.md      # /docs/advanced/config
-```
-
-No routing configuration needed - the file structure is the routing.
+Two files can't share a URL. If `about.md` and `about.html` both exist, Flux stops and names both.
 
 ## Templates and Layouts
 
-Templates define how your pages look using [Liquid](https://liquidjs.com/) templating language.
+Templates use the [Liquid](https://liquidjs.com/) language. Flux looks for them in these folders, in this order:
 
-Template directories:
+- `_layouts/`
+- `_includes/`
+- `_partials/`
+- `_components/`
 
-- `_layouts/` - Page layouts and wrappers
-- `_components/` - Reusable Liquid components
-- `_includes/` - Same as components, just a different name - use whichever you prefer
+Pick the names you like. They all work the same way: any template in them can be a layout or an include.
 
-Content from your pages is inserted into layouts using `{{ content }}`.
+### Layouts
 
-### Simple Layouts
+A layout wraps a page. The page's content goes where the layout says `{{ content }}`:
 
-For basic layouts, use `{{ content }}` to insert page content:
+**`_layouts/base.liquid`**:
 
-**Simple layout** (`_layouts/page.liquid`):
-
+<!-- prettier-ignore -->
 ```liquid
 <!doctype html>
 <html>
@@ -70,31 +51,19 @@ For basic layouts, use `{{ content }}` to insert page content:
   </head>
   <body>
     <main>
-      {{ content }}
+      {% block content %}{{ content }}{% endblock %}
     </main>
   </body>
 </html>
 ```
 
+Pages use `base` if it exists. Choose another layout with `layout: post` in the frontmatter, or none with `layout: false`. A layout that is named but doesn't exist stops the build with an error.
+
 ### Layout Inheritance
 
-For more complex setups, layouts can extend other layouts using blocks:
+A layout can extend another one by filling its blocks:
 
-**Base layout** (`_layouts/base.liquid`):
-
-```html
-<!doctype html>
-<html>
-  <head>
-    <title>{{ page.title }}</title>
-  </head>
-  <body>
-    {% block content %}{% endblock %}
-  </body>
-</html>
-```
-
-**Post layout** (`_layouts/post.liquid`):
+**`_layouts/post.liquid`**:
 
 ```liquid
 {% layout 'base' %}
@@ -102,70 +71,62 @@ For more complex setups, layouts can extend other layouts using blocks:
 {% block content %}
 <article>
   <h1>{{ page.title }}</h1>
-  <time>{{ page.date }}</time>
+  <time>{{ page.date | date: '%B %d, %Y' }}</time>
   {{ content }}
 </article>
 {% endblock %}
 ```
 
-Use by setting `layout: post` in frontmatter.
+### Includes
+
+Reuse a piece of a page with `include`. This renders `_components/header.liquid`:
+
+```liquid
+{% include 'header' %}
+```
+
+### Liquid in Markdown
+
+Markdown pages can use Liquid too, for loops, includes and data. Liquid runs before Markdown, but never inside code: code blocks and inline code are always shown exactly as written.
 
 ## Template Variables
 
-Flux provides three global template variables:
+Templates have three variables: `data`, `page` and `collections`.
 
-### The `data` Variable
+### `data`
 
-JSON files in `_data/` become accessible through the `data` variable:
+JSON files in `_data/` become `data`. Folders become nested objects:
 
-**`_data/site.json`**:
+- `_data/site.json` → `{{ data.site.title }}`
+- `_data/blog/authors.json` → `{{ data.blog.authors }}`
 
-```json
-{
-  "title": "My Site",
-  "description": "Site description"
-}
-```
+### `page`
 
-Access with: `{{ data.site.title }}`
+The current page: everything in its frontmatter, plus:
 
-### The `page` Variable
+- `{{ page.url }}`: its URL, like `/blog/my-post`
+- `{{ page.date }}`: its date, from the frontmatter or the filename
+- `{{ page.inputPath }}`: its file, like `blog/2025-08-15-my-post.md`
 
-Current page metadata from frontmatter and file properties:
+`page.date` is a date, so format it with the `date` filter: `{{ page.date | date: '%Y-%m-%d' }}`. Dates without a time are shown as written, whatever the time zone.
 
-- `{{ page.title }}` - Page title from frontmatter
-- `{{ page.date }}` - Page date
-- `{{ page.url }}` - Page URL
+### `collections`
 
-Example frontmatter:
-
-```yaml
----
-title: My Blog Post
-date: 2024-01-15
-author: Jane Doe
----
-```
-
-Access custom frontmatter: `{{ page.author }}`
-
-### The `collections` Variable
-
-Content is automatically organized by folder structure and accessible through the `collections` variable:
+Pages are grouped by their top folder:
 
 ```
 .
 ├── index.md           # collections.root
 ├── about.md           # collections.root
 ├── blog/
+│   ├── index.md       # the blog's own page, not in collections.blog
 │   ├── post-1.md      # collections.blog
 │   └── post-2.md      # collections.blog
 └── projects/
-    ├── project-a.md   # collections.projects
-    └── project-b.md   # collections.projects
+    └── project-a.md   # collections.projects
 ```
 
-List blog posts:
+`collections.all` has every page. Each collection is sorted newest first, and pages without a date come last. Each entry has the page's frontmatter, `url`, `date` and `inputPath`.
 
 ```liquid
 {% for post in collections.blog %}
@@ -175,79 +136,83 @@ List blog posts:
 {% endfor %}
 ```
 
-## Assets Management
+The folder names `all` and `root` are reserved for these two collections.
 
-Two folder system for different needs:
+## Assets
 
-### `public/` - Direct Copy
+### Processed by Vite
 
-Files copied without processing:
+Vite processes every stylesheet, script and image a page refers to, wherever it lives in the project, and gives it a hashed file name:
 
-- `public/robots.txt` → `_site/robots.txt`
-- `public/favicon.ico` → `_site/favicon.ico`
+- `assets/css/main.css` → `dist/assets/main-abc123.css`
+- `assets/js/app.js` → `dist/assets/app-def456.js`
 
-Use for files that need exact names.
+An `assets/` folder is a convention, not a rule. You can also link files from packages: `<link rel="stylesheet" href="/node_modules/modern-normalize/modern-normalize.css">` works in development and in the build.
 
-### `assets/` - Processed by Vite
+### `public/`: Copied As-Is
 
-Files are compiled, optimized, and hashed:
+Files in `public/` are copied without changes:
 
-- `assets/css/main.css` → `_site/assets/css/main-abc123.css`
-- `assets/js/app.js` → `_site/assets/js/app-def456.js`
+- `public/robots.txt` → `dist/robots.txt`
+- `public/favicon.ico` → `dist/favicon.ico`
 
-Vite handles imports and dependencies automatically.
+Use it for files that need their exact names.
 
 ## Configuration
 
-Optional configuration when needed:
-
-**`flux.config.js`**:
+Flux's options go in `vite.config.js`. Everything else there is [Vite's configuration](https://vite.dev/config/):
 
 ```js
 import tailwind from "@tailwindcss/vite";
+import { flux } from "@zetafield/flux";
+import { defineConfig } from "vite";
 
-export default {
-  markdown: {
-    // powered by Shiki syntax highlighter
-    highlight: true,
-    themeLight: "light-plus",
-    themeDark: "tokyo-night",
-  },
-  vite: {
-    // Vite config options
-    plugins: [tailwind()],
-  },
-};
+export default defineConfig({
+  plugins: [
+    flux({
+      markdown: {
+        // Code highlighting with Shiki
+        highlight: true,
+        themeLight: "light-plus",
+        themeDark: "tokyo-night",
+      },
+      // Include drafts (files that start with _)
+      drafts: false,
+      // More files that are not pages, as globs
+      ignore: ["notes/**"],
+    }),
+    tailwind(),
+  ],
+});
 ```
 
-Minimal configuration keeps setup simple.
+## Development and Production
 
-## Build Process
-
-Running `npm run build`:
-
-1. **Content Processing** - Renders `.md` and `.html` files with templates
-2. **Asset Optimization** - Vite processes and optimizes assets
-3. **Static Output** - Compiles everything to `_site/`
-
-Results in a static site ready for deployment.
-
-## Development vs Production
+The same pipeline runs for both, so a page that works in development works in production.
 
 **Development** (`npm run dev`):
 
-- Live reloading on file changes
-- Draft posts visible (files starting with `_`)
-- Fresh assets served
+- Pages are rendered when you open them
+- The browser reloads when a page, layout or data file changes
+- Errors show in the browser, naming the file
 
 **Production** (`npm run build`):
 
-- Optimized and minified assets
-- Draft posts excluded
-- Deployment-ready output
+- Every page is rendered once and handed to Vite
+- Vite bundles, minifies and hashes the assets
+- The output goes to `dist/`
+
+## Errors
+
+Flux stops and names the file instead of guessing. These are errors:
+
+- A layout that doesn't exist
+- Two files with the same URL
+- Invalid JSON in `_data/`
+- An invalid date
+- A Liquid syntax error or an unknown filter
 
 Next steps:
 
 - [Quick Start](/quick-start) guide
 - [Deployment](/deploy) options
-- Start building your first site

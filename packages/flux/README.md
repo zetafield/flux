@@ -6,11 +6,42 @@ Write Markdown and HTML. Flux turns them into pages; Vite does the rest.
 
 ## Quick Start
 
+Create a new site:
+
 ```bash
 npm create @zetafield/flux
-cd your-project-name
-npm run dev
 ```
+
+Or add Flux to a Vite project:
+
+```bash
+npm install --save-dev vite @zetafield/flux
+```
+
+```js
+// vite.config.js
+import { flux } from "@zetafield/flux";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [flux()],
+});
+```
+
+Then run `vite`, `vite build` and `vite preview`.
+
+## Options
+
+| Option                | Default          | Description                                               |
+| --------------------- | ---------------- | --------------------------------------------------------- |
+| `markdown.highlight`  | `false`          | Highlight code blocks with Shiki                          |
+| `markdown.themeLight` | `"github-light"` | Shiki theme for light mode                                |
+| `markdown.themeDark`  | `"github-dark"`  | Shiki theme for dark mode                                 |
+| `markdown.theme`      |                  | One Shiki theme for both modes                            |
+| `drafts`              | `false`          | Include drafts (files that start with `_`)                |
+| `ignore`              | `[]`             | More globs, relative to the Vite root, that are not pages |
+
+Upgrading from 0.2? See [Upgrading](https://flux.zetafield.com/upgrading).
 
 ## Documentation
 

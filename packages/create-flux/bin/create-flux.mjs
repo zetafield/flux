@@ -13,6 +13,14 @@ const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const templatesDir = path.resolve(__dirname, "../templates");
+const TEMPLATES = ["empty", "minimal", "blog"];
+
+// Keep in step with the vite range in @zetafield/flux's peerDependencies.
+const VITE_VERSION = "^8.0.0";
+
+// Files that may contain {{PROJECT_NAME}} placeholders. Everything else,
+// such as images, is copied byte for byte.
+const TEXT_EXTENSIONS = new Set([".md", ".html", ".liquid", ".json", ".js", ".css", ".svg", ""]);
 
 const cli = cac("create-flux");
 
@@ -109,12 +117,13 @@ async function createTemplateContent(dir, options) {
       private: true,
       type: "module",
       scripts: {
-        dev: "flux dev",
-        build: "flux build",
-        preview: "flux preview",
+        dev: "vite",
+        build: "vite build",
+        preview: "vite preview",
       },
       devDependencies: {
         "@zetafield/flux": fluxVersion,
+        vite: VITE_VERSION,
       },
     };
     await writeJson(path.join(dir, "package.json"), pkg);
@@ -162,11 +171,14 @@ async function createTemplateContent(dir, options) {
     });
   }
 
-  // Replace placeholders in file content
-  function replacePlaceholders(content, replacements) {
+  // Replace placeholders in file content. In JSON files, values are escaped
+  // so a name like My "Best" Site still gives valid JSON.
+  function replacePlaceholders(content, replacements, file) {
+    const isJson = path.extname(file) === ".json";
     let result = content;
     for (const [placeholder, value] of Object.entries(replacements)) {
-      result = result.replace(new RegExp(placeholder, "g"), value);
+      const text = isJson ? JSON.stringify(value).slice(1, -1) : value;
+      result = result.replaceAll(placeholder, () => text);
     }
     return result;
   }
@@ -190,36 +202,39 @@ async function createTemplateContent(dir, options) {
           await copyWithPlaceholders(path.join(src, entry), path.join(dest, entry));
         }
       } else {
-        const content = await fs.readFile(src, "utf8");
-        const processedContent = replacePlaceholders(content, replacements);
-        await fs.writeFile(dest, processedContent, "utf8");
+        // npm leaves .gitignore out of published packages, so templates ship _gitignore.
+        const target =
+          path.basename(dest) === "_gitignore" ? path.join(path.dirname(dest), ".gitignore") : dest;
+
+        if (TEXT_EXTENSIONS.has(path.extname(src))) {
+          const content = await fs.readFile(src, "utf8");
+          await fs.writeFile(target, replacePlaceholders(content, replacements, src), "utf8");
+        } else {
+          await fs.copyFile(src, target);
+        }
       }
     };
 
     await copyWithPlaceholders(templatePath, dir);
   }
 
-  if (template === "empty") {
-    // Empty template - only package.json
-    await createPackageJson();
-    return;
-  }
-
-  if (template === "minimal" || template === "blog") {
-    // Copy template files
-    await copyTemplate(template);
-
-    // Create package.json (overwrites template placeholder if exists)
-    await createPackageJson();
-  }
+  await copyTemplate(template);
+  await createPackageJson();
 }
 
 cli
   .command("[dir]", "Create a new Flux site")
   .option("-y, --yes", "Skip prompts and use defaults", { default: false })
+  .option("-t, --template <name>", `Starter template: ${TEMPLATES.join(", ")}`)
   .action(async (dir, flags) => {
     console.log(pc.blue("* Welcome to Flux! Let's create your static site."));
     console.log();
+
+    if (flags.template !== undefined && !TEMPLATES.includes(flags.template)) {
+      console.log(pc.red(`! Unknown template "${flags.template}".`));
+      console.log(pc.yellow(`  Choose one of: ${TEMPLATES.join(", ")}`));
+      process.exit(1);
+    }
 
     if (flags.yes) {
       // Use defaults for --yes flag
@@ -246,7 +261,7 @@ cli
         projectName: "My Flux Site",
         packageName: toKebabCase("My Flux Site"),
         description: "A static site built with Flux",
-        template: "minimal",
+        template: flags.template ?? "minimal",
       });
       return;
     }
@@ -273,12 +288,12 @@ cli
         initial: "A static site built with Flux",
       },
       {
-        type: "select",
+        type: flags.template ? null : "select",
         name: "template",
         message: "Choose a starter template:",
         choices: [
           {
-            title: "Empty - Only package.json, build from scratch",
+            title: "Empty - Only package.json and vite.config.js, build from scratch",
             value: "empty",
           },
           { title: "Minimal - Homepage with basic layout", value: "minimal" },
@@ -318,7 +333,7 @@ cli
       projectName: response.projectName.trim(),
       packageName: toKebabCase(response.projectName.trim()),
       description: response.description?.trim() || "A static site built with Flux",
-      template: response.template,
+      template: flags.template ?? response.template,
     });
   });
 
@@ -328,10 +343,11 @@ cli
     sections.push("Examples:");
     sections.push("  $ npm create @zetafield/flux");
     sections.push("  $ npm create @zetafield/flux my-site -y");
+    sections.push("  $ npm create @zetafield/flux my-blog -- --template blog");
     sections.push("  $ pnpm create @zetafield/flux");
     sections.push("");
     sections.push("Templates:");
-    sections.push("  empty    Only package.json - build from scratch");
+    sections.push("  empty    Only package.json and vite.config.js - build from scratch");
     sections.push("  minimal  Homepage with basic layout (default)");
     sections.push("  blog     Ready for blogging with post layouts");
   })
