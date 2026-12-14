@@ -341,7 +341,7 @@ describe("site API", () => {
     "index.md": "# Home",
     "about.md": "---\ntitle: About\n---\n# About",
     "blog/2025-08-15-first.md": "---\ntitle: First\ntags: [a, b]\n---\n**One** at {{ page.url }}",
-    "blog/2025-08-20-second.md": "---\ntitle: Second\n---\nTwo",
+    "blog/2025-08-20-second.md": "---\ntitle: Second\n---\nTwo, from [home](%BASE_URL%)",
     "_data/site.json": '{ "name": "My Blog" }',
     "_layouts/base.liquid": "<html><body>{{ content }}</body></html>",
   };
@@ -461,7 +461,7 @@ describe("site API", () => {
           id: link,
           link,
           date: post.date,
-          content: await post.content(),
+          content: (await post.content()).replaceAll("%BASE_URL%", home),
         });
       }
       this.emitFile({ type: "asset", fileName: "feed.xml", source: feed.rss2() });
@@ -477,6 +477,7 @@ describe("site API", () => {
       xml,
       /<content:encoded><!\[CDATA\[<p><strong>One<\/strong> at \/docs\/blog\/first<\/p>/,
     );
+    assert.match(xml, /Two, from <a href="https:\/\/example\.com\/docs\/">home<\/a>/);
   });
 
   test("works with the dev server, and sees changes", async () => {

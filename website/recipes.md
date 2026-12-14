@@ -81,7 +81,7 @@ export default defineConfig({
             id: link,
             link,
             date: post.date,
-            content: await post.content(),
+            content: (await post.content()).replaceAll("%BASE_URL%", home),
           });
         }
         this.emitFile({ type: "asset", fileName: "feed.xml", source: feed.rss2() });
@@ -92,6 +92,8 @@ export default defineConfig({
 ```
 
 The title and description come from `_data/site.json`, as in the blog starter. `siteUrl` is your domain alone: page URLs already include Vite's `base`, and `home` adds it for the site's home page.
+
+`post.content()` is the post's HTML before Vite sees it, so links written with `%BASE_URL%`, like the blog starter's, still have it. Feed readers need full URLs, so the recipe replaces it with `home`.
 
 For Atom or JSON Feed, use `feed.atom1()` or `feed.json1()`. Then point to the feed from your layout's `<head>`:
 

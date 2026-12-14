@@ -28,3 +28,27 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm site:build
+
+  # Flux as npm users get it: pack both packages, create each starter outside
+  # the repo, and build and serve it at / and under /docs/. Once on the lowest
+  # versions Flux supports, once on the latest.
+  packaged:
+    name: Packaged (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: Node 22.12, Vite 8.4.0, Shiki 4.0.0
+            node: 22.12.0
+            args: --vite 8.4.0 --shiki 4.0.0
+          - name: Node 24, latest
+            node: 24
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - run: node scripts/test-packaged.mjs ${{ matrix.args }}
