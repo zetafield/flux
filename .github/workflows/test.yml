@@ -52,3 +52,17 @@ jobs:
           node-version: ${{ matrix.node }}
 
       - run: node scripts/test-packaged.mjs ${{ matrix.args }}
+
+  # Flux with other Vite plugins, at the versions in test/plugins/package-lock.json.
+  # The Plugins (latest) workflow tests the newest versions weekly.
+  plugins:
+    name: Plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: node scripts/test-plugins.mjs

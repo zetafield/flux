@@ -1,0 +1,21 @@
+name: Plugins (latest)
+
+# Flux with the newest versions of the plugins it's tested with, to catch
+# changes in them between updates of test/plugins/package-lock.json.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  plugins:
+    name: Plugins (latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: node scripts/test-plugins.mjs --latest
