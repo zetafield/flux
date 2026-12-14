@@ -1,6 +1,6 @@
 {
   "name": "@zetafield/create-flux",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Create a new Flux site from a starter template. The native web, powered by Vite.",
   "type": "module",
   "bin": {
