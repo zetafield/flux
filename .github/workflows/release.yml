@@ -8,6 +8,7 @@ on:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
+  # Publishing to npm uses trusted publishing (OIDC), not a token
   id-token: write
   contents: write
   pull-requests: write
@@ -20,10 +21,24 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      # Node 24 ships npm 11, which trusted publishing needs
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
+
+      - name: Check npm supports trusted publishing
+        run: |
+          node -e '
+            const version = process.argv[1];
+            const [major, minor, patch] = version.split(".").map(Number);
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+            if (!ok) {
+              console.error(`npm ${version} is too old for trusted publishing; it needs 11.5.1 or later.`);
+              process.exit(1);
+            }
+            console.log(`npm ${version}`);
+          ' "$(npm --version)"
 
       # Version comes from packageManager in package.json
       - name: Setup pnpm
@@ -52,14 +67,9 @@ jobs:
 
       - name: Create Release Pull Request or Publish to npm
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          # This expects you to have a script called release which does a build for your packages and calls changeset publish
-          publish: pnpm changeset publish
-          title: "Release new versions"
-          commit: "Release new versions"
-          setupGitUser: true
-          createGithubReleases: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          publish-script: pnpm changeset publish
+          pr-title: "Release new versions"
+          commit-message: "Release new versions"
+          create-github-releases: true
