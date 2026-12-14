@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -30,6 +31,40 @@ const exists = (file) =>
   );
 
 describe("create-flux", () => {
+  test("workspace:* only in a pnpm workspace that has Flux in it", async () => {
+    const tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "create-flux-")));
+    try {
+      const fluxVersion = async (workspace, files = {}) => {
+        const root = path.join(tmp, workspace);
+        for (const [file, content] of Object.entries(files)) {
+          await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+          await fs.writeFile(path.join(root, file), content);
+        }
+        await fs.mkdir(path.join(root, "apps"), { recursive: true });
+        await run(process.execPath, [bin, "site", "-y"], { cwd: path.join(root, "apps") });
+        const pkg = JSON.parse(
+          await fs.readFile(path.join(root, "apps/site/package.json"), "utf8"),
+        );
+        return pkg.devDependencies["@zetafield/flux"];
+      };
+
+      const without = await fluxVersion("other", {
+        "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+        "apps/web/package.json": '{ "name": "web" }',
+      });
+      assert.notEqual(without, "workspace:*", "a workspace without Flux");
+
+      const withFlux = await fluxVersion("flux-fork", {
+        "pnpm-workspace.yaml":
+          "packages:\n  - 'apps/*' # sites\n  - \"libs/**\"\n  - '!**/test/**'\ncatalog:\n  vite: ^8\n",
+        "libs/vendor/flux/package.json": '{ "name": "@zetafield/flux" }',
+      });
+      assert.equal(withFlux, "workspace:*", "Flux nested in the workspace");
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
+  });
+
   test("minimal: a site that builds with vite build", async () => {
     const root = await create("minimal-site", ["--template", "minimal"]);
 
