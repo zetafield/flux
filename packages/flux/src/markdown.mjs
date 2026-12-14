@@ -6,8 +6,39 @@ import { FluxError } from "./errors.mjs";
  * Markdown, but code blocks and inline code are hidden from it: code is
  * always shown exactly as written.
  */
-export function createMarkdown({ highlight = false, themeLight, themeDark, theme, warn } = {}) {
-  const marked = new Marked();
+export function createMarkdown({
+  highlight = false,
+  themeLight,
+  themeDark,
+  theme,
+  extensions = [],
+  warn,
+} = {}) {
+  // Async, so loading Shiki languages can happen while the page is parsed.
+  const marked = new Marked({ async: true });
+
+  // Headings get GitHub-style ids, so links like #page-urls work. Ids are
+  // unique per page: the second "Intro" is "intro-1".
+  marked.use({
+    hooks: {
+      processAllTokens(tokens) {
+        const seen = new Map();
+        marked.walkTokens(tokens, (token) => {
+          if (token.type === "heading") {
+            token.id = uniqueSlug(slugify(plainText(token.tokens)), seen);
+          }
+        });
+        return tokens;
+      },
+    },
+    renderer: {
+      heading({ tokens, depth, id }) {
+        if (id === undefined) return false;
+        return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+      },
+    },
+  });
+
   const highlighter = highlight
     ? createHighlighter({
         light: themeLight || theme || "github-light",
@@ -18,6 +49,9 @@ export function createMarkdown({ highlight = false, themeLight, themeDark, theme
 
   if (highlighter) {
     marked.use({
+      walkTokens(token) {
+        if (token.type === "code") return highlighter.load(languageOf(token.lang));
+      },
       renderer: {
         code({ text, lang }) {
           return highlighter.toHtml(text, languageOf(lang));
@@ -25,6 +59,14 @@ export function createMarkdown({ highlight = false, themeLight, themeDark, theme
       },
     });
   }
+
+  // The site's own marked extensions come last, so they can replace any of the above.
+  if (!Array.isArray(extensions)) {
+    throw new FluxError("markdown.extensions must be an array of marked extensions");
+  }
+  if (extensions.length > 0) marked.use(...extensions);
+
+  let queue = Promise.resolve();
 
   return {
     /** Settles once Shiki is loaded, or rejects if it can't be. */
@@ -35,36 +77,79 @@ export function createMarkdown({ highlight = false, themeLight, themeDark, theme
      * @param {(source: string) => Promise<string>} renderLiquid
      */
     async render(source, renderLiquid) {
-      const { masked, restore } = protectCode(marked, source);
+      const { masked, restore } = protectCode(source);
       const markdown = restore(await renderLiquid(masked));
-
-      const tokens = marked.lexer(markdown);
-      if (highlighter) {
-        const languages = new Set();
-        marked.walkTokens(tokens, (token) => {
-          if (token.type === "code") languages.add(languageOf(token.lang));
-        });
-        await highlighter.load(languages);
-      }
-      return marked.parser(tokens);
+      // One page at a time: marked extensions may keep state from lexing to
+      // rendering, and pages are built in parallel. Liquid still runs in parallel.
+      const html = queue.then(() => marked.parse(markdown));
+      queue = html.catch(() => {});
+      return html;
     },
   };
+}
+
+/** The text a reader sees in a heading: no markup, no HTML tags. */
+function plainText(tokens) {
+  let text = "";
+  for (const token of tokens) {
+    if (token.type === "html") continue;
+    text += token.tokens ? plainText(token.tokens) : decodeEntities(token.text ?? "");
+  }
+  return text;
+}
+
+const NAMED_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+function decodeEntities(text) {
+  return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity, name) => {
+    if (name[0] === "#") {
+      const code =
+        name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return String.fromCodePoint(code);
+    }
+    return NAMED_ENTITIES[name.toLowerCase()] ?? "";
+  });
+}
+
+/** GitHub's heading ids: lowercase, punctuation removed, spaces to hyphens. */
+function slugify(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "")
+    .replace(/ /g, "-");
+}
+
+function uniqueSlug(slug, seen) {
+  let result = slug;
+  while (seen.has(result)) {
+    const count = seen.get(slug) + 1;
+    seen.set(slug, count);
+    result = `${slug}-${count}`;
+  }
+  seen.set(result, 0);
+  return result;
 }
 
 function languageOf(infostring) {
   return (infostring || "").trim().split(/\s+/)[0] || "text";
 }
 
+// Finds code to hide from Liquid. Plain Markdown, without the site's
+// extensions: some keep state from lexing to rendering, so lexing twice
+// with them would break.
+const plain = new Marked();
+
 /**
  * Replace every code block and inline code span with a placeholder that
  * Liquid leaves alone. The Markdown lexer finds the code, so every fence
  * style (```, ~~~, longer fences, indented code) is covered.
  */
-function protectCode(marked, source) {
+function protectCode(source) {
   const ranges = [];
   let cursor = 0;
 
-  marked.walkTokens(marked.lexer(source), (token) => {
+  plain.walkTokens(plain.lexer(source), (token) => {
     if (token.type !== "code" && token.type !== "codespan") return;
     const range = locate(source, token.raw, cursor);
     if (range) {
@@ -130,7 +215,7 @@ function createHighlighter({ light, dark, warn = console.warn }) {
   if (highlighters.has(key)) return highlighters.get(key);
 
   let shiki;
-  const unknown = new Set();
+  const loading = new Map();
   const ready = importShiki().then(async (mod) => {
     shiki = await mod.createHighlighter({ themes: [light, dark], langs: [] });
     return mod;
@@ -140,18 +225,19 @@ function createHighlighter({ light, dark, warn = console.warn }) {
 
   const highlighter = {
     ready,
-    async load(languages) {
-      const { bundledLanguages } = await ready;
-      const loaded = new Set(shiki.getLoadedLanguages());
-      for (const lang of languages) {
-        if (lang === "text" || loaded.has(lang) || unknown.has(lang)) continue;
-        if (lang in bundledLanguages) {
-          await shiki.loadLanguage(lang);
-        } else {
-          unknown.add(lang);
-          warn(`Flux: no syntax highlighting for unknown language "${lang}"`);
-        }
+    /** Loads a language once, however many code blocks use it. */
+    load(lang) {
+      if (lang === "text") return;
+      if (!loading.has(lang)) {
+        loading.set(
+          lang,
+          ready.then(({ bundledLanguages }) => {
+            if (lang in bundledLanguages) return shiki.loadLanguage(lang);
+            warn(`Flux: no syntax highlighting for unknown language "${lang}"`);
+          }),
+        );
       }
+      return loading.get(lang);
     },
     toHtml(code, lang) {
       const known = lang !== "text" && shiki.getLoadedLanguages().includes(lang);

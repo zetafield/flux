@@ -25,6 +25,8 @@ These files are not pages:
 
 Two files can't share a URL. If `about.md` and `about.html` both exist, Flux stops and names both.
 
+In development, other forms of a page's URL redirect to it, as most hosts do: `/blog` goes to `/blog/`, and `/about/` and `/about.html` go to `/about`. Relative links then resolve the same way as in production.
+
 ## Templates and Layouts
 
 Templates use the [Liquid](https://liquidjs.com/) language. Flux looks for them in these folders, in this order:
@@ -84,6 +86,10 @@ Reuse a piece of a page with `include`. This renders `_components/header.liquid`
 ```liquid
 {% include 'header' %}
 ```
+
+### Headings
+
+Markdown headings get ids the way GitHub makes them, so you can link to a section. `## Page URLs` becomes `<h2 id="page-urls">`, and a second heading with the same text gets `-1` added. Link to it with `[Page URLs](#page-urls)`, or from another page with `/deploy#page-urls`.
 
 ### Liquid in Markdown
 
@@ -205,6 +211,22 @@ Shiki gives each token's color directly, but italic, bold and underline come as 
 ```
 
 For dark mode, use the matching `--shiki-dark-…` variables, plus `--shiki-dark` for the color and `--shiki-dark-bg` for the background. The [Shiki docs](https://shiki.style/guide/dual-themes) show the full setup.
+
+### More Markdown Syntax
+
+Flux reads Markdown with [marked](https://marked.js.org/), so marked's [extensions](https://marked.js.org/using_advanced#extensions) add syntax that plain Markdown doesn't have. For footnotes, install [marked-footnote](https://www.npmjs.com/package/marked-footnote) and pass it in `markdown.extensions`:
+
+```js
+import { flux } from "@zetafield/flux";
+import markedFootnote from "marked-footnote";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [flux({ markdown: { extensions: [markedFootnote()] } })],
+});
+```
+
+Extensions apply after Flux's own heading ids and code highlighting, so one that renders headings or code replaces Flux's.
 
 ## Development and Production
 

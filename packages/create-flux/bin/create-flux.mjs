@@ -351,8 +351,8 @@ cli
     sections.push("");
     sections.push("Examples:");
     sections.push("  $ npm create @zetafield/flux");
-    sections.push("  $ npm create @zetafield/flux my-site -y");
-    sections.push("  $ npm create @zetafield/flux my-blog -- --template blog");
+    sections.push("  $ npm create @zetafield/flux my-site -- --yes");
+    sections.push("  $ npm create @zetafield/flux my-blog -- --yes --template blog");
     sections.push("  $ pnpm create @zetafield/flux");
     sections.push("");
     sections.push("Templates:");
