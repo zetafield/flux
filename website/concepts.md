@@ -87,6 +87,10 @@ Reuse a piece of a page with `include`. This renders `_components/header.liquid`
 {% include 'header' %}
 ```
 
+### Headings
+
+Markdown headings get ids the way GitHub makes them, so you can link to a section. `## Page URLs` becomes `<h2 id="page-urls">`, and a second heading with the same text gets `-1` added. Link to it with `[Page URLs](#page-urls)`, or from another page with `/deploy#page-urls`.
+
 ### Liquid in Markdown
 
 Markdown pages can use Liquid too, for loops, includes and data. Liquid runs before Markdown, but never inside code: code blocks and inline code are always shown exactly as written.
@@ -207,6 +211,22 @@ Shiki gives each token's color directly, but italic, bold and underline come as 
 ```
 
 For dark mode, use the matching `--shiki-dark-…` variables, plus `--shiki-dark` for the color and `--shiki-dark-bg` for the background. The [Shiki docs](https://shiki.style/guide/dual-themes) show the full setup.
+
+### More Markdown Syntax
+
+Flux reads Markdown with [marked](https://marked.js.org/), so marked's [extensions](https://marked.js.org/using_advanced#extensions) add syntax that plain Markdown doesn't have. For footnotes, install [marked-footnote](https://www.npmjs.com/package/marked-footnote) and pass it in `markdown.extensions`:
+
+```js
+import { flux } from "@zetafield/flux";
+import markedFootnote from "marked-footnote";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [flux({ markdown: { extensions: [markedFootnote()] } })],
+});
+```
+
+Extensions apply after Flux's own heading ids and code highlighting, so one that renders headings or code replaces Flux's.
 
 ## Development and Production
 

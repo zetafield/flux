@@ -1,3 +1,4 @@
+import type { MarkedExtension } from "marked";
 import type { Plugin } from "vite";
 
 export interface FluxMarkdownOptions {
@@ -9,6 +10,8 @@ export interface FluxMarkdownOptions {
   themeLight?: string;
   /** Shiki theme for dark mode. Default: "github-dark" */
   themeDark?: string;
+  /** marked extensions, such as footnotes or admonitions. Applied last. */
+  extensions?: MarkedExtension[];
 }
 
 export interface FluxOptions {

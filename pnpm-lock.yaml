@@ -61,6 +61,9 @@ importers:
         specifier: ^18.4.1
         version: 18.4.1
     devDependencies:
+      marked-footnote:
+        specifier: ^1.4.0
+        version: 1.4.0(marked@18.4.1)
       shiki:
         specifier: ^4.6.1
         version: 4.6.1
@@ -960,6 +963,11 @@ packages:
 
   magic-string@0.30.17:
     resolution: {integrity: sha512-sNPKHvyjVf7gyjwS4xGTaW/mCnF8wnjtifKBEhxfZ7E/S8tQ0rssrwGNn6q8JH/ohItJfSQp9mBtQYuTlH5QnA==}
+
+  marked-footnote@1.4.0:
+    resolution: {integrity: sha512-fZTxAhI1TcLEs5UOjCfYfTHpyKGaWQevbxaGTEA68B51l7i87SctPFtHETYqPkEN0ka5opvy4Dy1l/yXVC+hmg==}
+    peerDependencies:
+      marked: '>=7.0.0'
 
   marked@18.4.1:
     resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
@@ -2193,6 +2201,10 @@ snapshots:
   magic-string@0.30.17:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.4
+
+  marked-footnote@1.4.0(marked@18.4.1):
+    dependencies:
+      marked: 18.4.1
 
   marked@18.4.1: {}
 

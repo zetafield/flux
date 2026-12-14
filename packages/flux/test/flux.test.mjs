@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import markedFootnote from "marked-footnote";
 import { build, createServer } from "vite";
 import { flux } from "../src/index.mjs";
 
@@ -139,6 +140,64 @@ describe("build", () => {
       await read(root, "code.html"),
       /class="shiki shiki-themes github-light github-dark"/,
     );
+  });
+
+  test("gives headings GitHub-style ids, unique per page", async () => {
+    const root = await site({
+      "index.md": [
+        "# Page URLs",
+        "## Move `flux.config.js` to [Vite](https://vite.dev)",
+        "## Intro",
+        "## Intro",
+        "### What's new?",
+        "## Café déjà vu",
+      ].join("\n\n"),
+      "other.md": "## Intro",
+    });
+    await buildSite(root);
+    const ids = [...(await read(root, "index.html")).matchAll(/<h\d id="([^"]*)"/g)].map(
+      (m) => m[1],
+    );
+    assert.deepEqual(ids, [
+      "page-urls",
+      "move-fluxconfigjs-to-vite",
+      "intro",
+      "intro-1",
+      "whats-new",
+      "café-déjà-vu",
+    ]);
+    assert.match(await read(root, "other.html"), /<h2 id="intro">/, "counted per page");
+  });
+
+  test("uses the site's marked extensions", async () => {
+    const root = await site({ "index.md": "Hello ==world==" });
+    const highlightMarks = {
+      extensions: [
+        {
+          name: "mark",
+          level: "inline",
+          start: (src) => src.indexOf("=="),
+          tokenizer(src) {
+            const match = /^==([^=]+)==/.exec(src);
+            if (match) return { type: "mark", raw: match[0], text: match[1] };
+          },
+          renderer: (token) => `<mark>${token.text}</mark>`,
+        },
+      ],
+    };
+    await buildSite(root, { markdown: { extensions: [highlightMarks] } });
+    assert.match(await read(root, "index.html"), /Hello <mark>world<\/mark>/);
+  });
+
+  test("runs extensions as marked would, including ones that keep state", async () => {
+    // marked-footnote resets its state in walkTokens, which only marked.parse runs.
+    const root = await site({
+      "a.md": "One.[^1]\n\n[^1]: First note.",
+      "b.md": "Two.[^1]\n\n[^1]: Second note.",
+    });
+    await buildSite(root, { markdown: { extensions: [markedFootnote()] } });
+    assert.match(await read(root, "a.html"), /<li id="footnote-1">\s*<p>First note\./);
+    assert.match(await read(root, "b.html"), /<li id="footnote-1">\s*<p>Second note\./);
   });
 
   test("includes drafts when asked", async () => {
