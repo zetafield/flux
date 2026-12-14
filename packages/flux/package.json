@@ -23,6 +23,11 @@
     "node": ">=20.19"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zetafield/flux.git",
+    "directory": "packages/flux"
+  },
   "keywords": [
     "vite",
     "vite-plugin",
