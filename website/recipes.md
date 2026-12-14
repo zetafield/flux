@@ -36,7 +36,9 @@ export default defineConfig({
 - `collections`: `all`, `root` and one per top folder, newest first, as in templates
 - `data`: the files in `_data`
 
-Each page looks like `page` and `post` in templates: its frontmatter, plus `url` (with Vite's [`base`](/deploy#sites-in-a-folder)), `date` and `inputPath`. It also has `content()`, which gives its content as HTML, without the layout. Content is rendered once and shared with the page itself, so asking for it costs almost nothing. Everything is read-only.
+Each page looks like `page` and `post` in templates: its frontmatter, plus `url` (with Vite's [`base`](/deploy#sites-in-a-folder)), `date` and `inputPath`. It also has `content()`, which gives its content as HTML, without the layout. Content is rendered once and shared with the page itself, so asking for it costs almost nothing.
+
+Everything is read-only, so plugins can't change what other plugins see. Dates are copies: changing one changes only your copy.
 
 Call it in a plugin hook, such as `generateBundle`. `this.emitFile` puts the file in `dist/`, and `apply: "build"` leaves the plugin out of development.
 
@@ -65,7 +67,8 @@ export default defineConfig({
       async generateBundle() {
         const { collections, data } = await site.api.getSite();
         const feed = new Feed({
-          title: data.site.title,
+          title: data.site.name,
+          description: data.site.description,
           id: siteUrl,
           link: siteUrl,
           copyright: "",
@@ -85,6 +88,8 @@ export default defineConfig({
   ],
 });
 ```
+
+The title and description come from `_data/site.json`, as in the blog starter. `siteUrl` is your domain alone: page URLs already include Vite's `base`.
 
 For Atom or JSON Feed, use `feed.atom1()` or `feed.json1()`. Then point to the feed from your layout's `<head>`:
 
@@ -152,8 +157,8 @@ Add a search page, such as `search.html`:
 title: Search
 ---
 
-<link href="/pagefind/pagefind-ui.css" rel="stylesheet" vite-ignore />
-<script src="/pagefind/pagefind-ui.js" vite-ignore></script>
+<link href="%BASE_URL%pagefind/pagefind-ui.css" rel="stylesheet" vite-ignore />
+<script src="%BASE_URL%pagefind/pagefind-ui.js" vite-ignore></script>
 <div id="search"></div>
 <script>
   window.addEventListener("DOMContentLoaded", () => {
@@ -162,7 +167,7 @@ title: Search
 </script>
 ```
 
-Pagefind's files only exist after the build, so `vite-ignore` tells Vite to leave these two tags alone. To index only your content and not the navigation, add `data-pagefind-body` to the element around `{{ content }}` in your layout.
+Pagefind's files only exist after the build, so `vite-ignore` tells Vite to leave these two tags alone. Vite still fills in `%BASE_URL%`, so they work in a [site in a folder](/deploy#sites-in-a-folder), and Pagefind's results link under the same folder. To index only your content and not the navigation, add `data-pagefind-body` to the element around `{{ content }}` in your layout.
 
 Search works in `vite preview` after `npm run build`, not in development.
 

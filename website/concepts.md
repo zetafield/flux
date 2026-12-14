@@ -114,6 +114,8 @@ The current page: everything in its frontmatter, plus:
 - `{{ page.date }}`: its date, from the frontmatter or the filename
 - `{{ page.inputPath }}`: its file, like `blog/2025-08-15-my-post.md`
 
+Flux sets `url` and `inputPath`, and `content` is the page's rendered content, so a page can't use these names in its frontmatter. Flux stops and names the page if one does.
+
 `page.date` is a date, so format it with the `date` filter: `{{ page.date | date: '%Y-%m-%d' }}`. Dates without a time are shown as written, whatever the time zone.
 
 ### `collections`

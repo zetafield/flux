@@ -284,7 +284,7 @@ function siteView(site, content) {
   for (const page of site.pages) {
     const view = structuredClone(page.data);
     Object.defineProperty(view, "content", { value: () => content(page) });
-    views.set(page.data, deepFreeze(view));
+    views.set(page.data, readOnly(view));
   }
   const collections = {};
   for (const [name, list] of Object.entries(site.collections)) {
@@ -293,16 +293,27 @@ function siteView(site, content) {
   return Object.freeze({
     pages: Object.freeze([...views.values()]),
     collections: Object.freeze(collections),
-    data: deepFreeze(structuredClone(site.data)),
+    data: readOnly(structuredClone(site.data)),
   });
 }
 
-function deepFreeze(value) {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const key of Object.keys(value)) deepFreeze(value[key]);
+/**
+ * Freeze a copy, all the way down. Freezing a Date doesn't stop setFullYear,
+ * so each read of a date gives a new copy: one plugin can't change the
+ * dates another one sees.
+ */
+function readOnly(value) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+  for (const key of Object.keys(value)) {
+    const item = value[key];
+    if (item instanceof Date) {
+      const time = item.getTime();
+      Object.defineProperty(value, key, { get: () => new Date(time), enumerable: true });
+    } else {
+      readOnly(item);
+    }
   }
-  return value;
+  return Object.freeze(value);
 }
 
 /** flux.config.js was the CLI's config file. Its options would now be ignored. */

@@ -9,6 +9,12 @@ const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})-/;
 
 const toPosix = (file) => file.split(path.sep).join("/");
 const RESERVED_COLLECTIONS = new Set(["all", "root"]);
+// Frontmatter fields Flux sets. A page's own value would be lost.
+const RESERVED_FIELDS = [
+  ["url", "Flux sets a page's URL from its file path"],
+  ["inputPath", "Flux sets it to the page's file"],
+  ["content", "it is the page's rendered content"],
+];
 
 /**
  * Scan the project once and build the site model: every page, its URL, the
@@ -87,6 +93,15 @@ async function readPage(root, inputPath, base) {
     parsed = matter(raw);
   } catch (error) {
     throw new FluxError(`Invalid frontmatter: ${error.message}`, { file: inputPath, cause: error });
+  }
+
+  for (const [field, why] of RESERVED_FIELDS) {
+    if (field in parsed.data) {
+      throw new FluxError(
+        `The frontmatter field "${field}" is reserved: ${why}. Rename the field.`,
+        { file: inputPath },
+      );
+    }
   }
 
   const ext = path.posix.extname(inputPath);

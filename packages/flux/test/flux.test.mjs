@@ -317,7 +317,7 @@ describe("site API", () => {
     "about.md": "---\ntitle: About\n---\n# About",
     "blog/2025-08-15-first.md": "---\ntitle: First\ntags: [a, b]\n---\n**One** at {{ page.url }}",
     "blog/2025-08-20-second.md": "---\ntitle: Second\n---\nTwo",
-    "_data/site.json": '{ "title": "My Blog" }',
+    "_data/site.json": '{ "name": "My Blog" }',
     "_layouts/base.liquid": "<html><body>{{ content }}</body></html>",
   };
 
@@ -364,7 +364,7 @@ describe("site API", () => {
     assert.equal(first.inputPath, "blog/2025-08-15-first.md");
     assert.deepEqual(first.tags, ["a", "b"]);
     assert.ok(first.date instanceof Date);
-    assert.equal(data.site.title, "My Blog");
+    assert.equal(data.site.name, "My Blog");
 
     assert.equal(
       await first.content(),
@@ -381,15 +381,43 @@ describe("site API", () => {
       first.tags.push("c");
     }, TypeError);
     assert.throws(() => {
-      data.site.title = "Changed";
+      data.site.name = "Changed";
     }, TypeError);
+  });
+
+  test("dates are copies: one plugin can't change another's", async () => {
+    const files = {
+      ...blog,
+      "blog/2025-08-15-first.md":
+        "---\ntitle: First\nupdated: 2025-09-01\nhistory: [2025-01-01]\n---\nOne",
+    };
+    let first;
+    let again;
+    await buildWith(files, {}, async (api) => {
+      const post = (await api.getSite()).collections.blog[1];
+      post.date.setUTCFullYear(1999);
+      post.updated.setUTCFullYear(1999);
+      post.history[0].setUTCFullYear(1999);
+      first = post;
+      again = (await api.getSite()).collections.blog[1];
+    });
+    for (const post of [first, again]) {
+      assert.equal(post.date.toISOString(), "2025-08-15T00:00:00.000Z");
+      assert.equal(post.updated.toISOString(), "2025-09-01T00:00:00.000Z");
+      assert.equal(post.history[0].toISOString(), "2025-01-01T00:00:00.000Z");
+    }
+    assert.match(
+      JSON.stringify(first),
+      /"date":"2025-08-15T00:00:00\.000Z"/,
+      "dates still serialize",
+    );
   });
 
   test("an RSS feed with the feed library, as in the docs", async () => {
     const siteUrl = "https://example.com";
     const root = await buildWith(blog, {}, async function (api) {
       const { collections, data } = await api.getSite();
-      const feed = new Feed({ title: data.site.title, id: siteUrl, link: siteUrl, copyright: "" });
+      const feed = new Feed({ title: data.site.name, id: siteUrl, link: siteUrl, copyright: "" });
       for (const post of collections.blog.slice(0, 20)) {
         feed.addItem({
           title: post.title,
@@ -489,6 +517,17 @@ describe("errors are loud", () => {
       { "example.md": "# Example", "public/example.html": "<p>public</p>" },
       /example\.md and public\/example\.html would both be example\.html/,
     ));
+
+  test("frontmatter fields that Flux sets", async () => {
+    await fails(
+      { "index.md": "---\nurl: /custom\n---\nHi" },
+      /field "url" is reserved: Flux sets a page's URL[\s\S]*in index\.md/,
+    );
+    await fails(
+      { "index.md": "---\ncontent: Text\n---\nHi" },
+      /field "content" is reserved[\s\S]*in index\.md/,
+    );
+  });
 
   test("invalid JSON in _data", () =>
     fails(
