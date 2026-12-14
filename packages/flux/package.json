@@ -10,8 +10,12 @@
   },
   "exports": {
     ".": {
-      "import": "./src/plugin.mjs",
-      "types": "./src/types.d.ts"
+      "types": "./src/types.d.ts",
+      "import": "./src/plugin.mjs"
+    },
+    "./next": {
+      "types": "./src/next/index.d.ts",
+      "import": "./src/next/index.mjs"
     }
   },
   "files": [
@@ -33,7 +37,8 @@
   "scripts": {
     "build": "echo \"package build: nothing to compile\"",
     "dev": "node ./bin/flux.mjs dev",
-    "preview": "node ./bin/flux.mjs preview"
+    "preview": "node ./bin/flux.mjs preview",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "cac": "^6.7.14",

@@ -1,0 +1,77 @@
+import { Liquid } from "liquidjs";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { FluxError, inFile } from "./errors.mjs";
+import { createMarkdown } from "./markdown.mjs";
+
+export const TEMPLATE_DIRS = ["_layouts", "_includes", "_partials", "_components"];
+const DEFAULT_LAYOUT = "base";
+
+/**
+ * Renders pages from a site model. Create one per scan: templates are parsed
+ * once and cached for the life of the renderer.
+ */
+export function createRenderer(site, { markdown: markdownOptions = {}, warn } = {}) {
+  const templateDirs = TEMPLATE_DIRS.map((dir) => path.join(site.root, dir)).filter((dir) =>
+    existsSync(dir),
+  );
+
+  const liquid = new Liquid({
+    // With no template folders, includes fail with "not found" instead of
+    // reading arbitrary files from the project.
+    root: templateDirs.length > 0 ? templateDirs : [path.join(site.root, "_includes")],
+    extname: ".liquid",
+    cache: true,
+    strictFilters: true,
+    // Dates without a time (2025-08-20) are midnight UTC; show them as written.
+    timezoneOffset: 0,
+  });
+
+  const markdown = createMarkdown({ ...markdownOptions, warn });
+
+  function findTemplate(name) {
+    const file = name.endsWith(".liquid") ? name : `${name}.liquid`;
+    for (const dir of templateDirs) {
+      if (existsSync(path.join(dir, file))) return path.join(dir, file);
+    }
+    return null;
+  }
+
+  return async function renderPage(page) {
+    const context = { data: site.data, collections: site.collections, page: page.data };
+
+    let content;
+    try {
+      content =
+        page.type === "markdown"
+          ? await markdown.render(page.body, (source) => liquid.parseAndRender(source, context))
+          : await liquid.parseAndRender(page.body, context);
+    } catch (error) {
+      throw inFile(error, page.inputPath);
+    }
+
+    const requested = page.data.layout;
+    if (requested === false) return content;
+
+    const name = requested ?? DEFAULT_LAYOUT;
+    if (typeof name !== "string") {
+      throw new FluxError(`layout must be a template name or false`, { file: page.inputPath });
+    }
+
+    const layoutFile = findTemplate(name);
+    if (!layoutFile) {
+      // Only the implicit default may be missing: a plain HTML site needs no layout.
+      if (requested === undefined) return content;
+      const searched = TEMPLATE_DIRS.map((dir) => `${dir}/`).join(", ");
+      throw new FluxError(`Layout "${name}" not found. Looked in ${searched}`, {
+        file: page.inputPath,
+      });
+    }
+
+    try {
+      return await liquid.renderFile(name, { ...context, content });
+    } catch (error) {
+      throw inFile(error, path.relative(site.root, layoutFile));
+    }
+  };
+}

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ page.title }} - {{ data.site.name }}</title>
+    <link rel="stylesheet" href="/node_modules/fake-normalize/normalize.css">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <script type="module" src="/assets/js/main.js"></script>
+  </head>
+  <body>
+    {% include 'header' %}
+    <main>{% block %}{{ content }}{% endblock %}</main>
+  </body>
+</html>

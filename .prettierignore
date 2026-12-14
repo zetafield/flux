@@ -5,3 +5,6 @@ coverage
 createServer
 .dist
 .flux
+
+# Test sites: kept exactly as written
+packages/*/test/fixtures

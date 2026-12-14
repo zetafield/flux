@@ -1,0 +1,171 @@
+import fg from "fast-glob";
+import matter from "gray-matter";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { FluxError } from "./errors.mjs";
+
+const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})-/;
+const RESERVED_COLLECTIONS = new Set(["all", "root"]);
+
+/**
+ * Scan the project once and build the site model: every page, its URL, the
+ * collections and the global data. Rendering reads from this model and never
+ * touches the file system for other pages.
+ */
+export async function scanSite({ root, publicDir, outDir, drafts = false, ignore = [] }) {
+  const files = await fg(["**/*.{md,html}"], {
+    cwd: root,
+    ignore: [
+      "**/node_modules/**",
+      "**/_*/**", // _layouts, _includes, _data, ...
+      "README.md",
+      ...folderGlob(root, publicDir),
+      ...folderGlob(root, outDir),
+      ...ignore,
+    ],
+  });
+  files.sort();
+
+  const pages = [];
+  const byUrl = new Map();
+
+  for (const inputPath of files) {
+    const isDraft = path.posix.basename(inputPath).startsWith("_");
+    if (isDraft && !drafts) continue;
+
+    const page = await readPage(root, inputPath);
+    const existing = byUrl.get(page.url);
+    if (existing) {
+      throw new FluxError(
+        `Two files map to the same URL ${page.url}: ${existing.inputPath} and ${page.inputPath}`,
+      );
+    }
+    byUrl.set(page.url, page);
+    pages.push(page);
+  }
+
+  return {
+    root,
+    pages,
+    byUrl,
+    data: await loadData(root),
+    collections: buildCollections(pages),
+  };
+}
+
+async function readPage(root, inputPath) {
+  const file = path.join(root, inputPath);
+  const raw = await fs.readFile(file, "utf8");
+
+  let parsed;
+  try {
+    parsed = matter(raw);
+  } catch (error) {
+    throw new FluxError(`Invalid frontmatter: ${error.message}`, { file: inputPath, cause: error });
+  }
+
+  const ext = path.posix.extname(inputPath);
+  const dir = path.posix.dirname(inputPath);
+  let name = path.posix.basename(inputPath, ext);
+
+  // 2025-08-20-hello.md -> hello, in any folder
+  const datePrefix = name.match(DATE_PREFIX);
+  if (datePrefix) name = name.slice(datePrefix[0].length);
+
+  const stem = dir === "." ? name : `${dir}/${name}`;
+  const url =
+    stem === "index" ? "/" : stem.endsWith("/index") ? `/${stem.slice(0, -5)}` : `/${stem}`;
+
+  // An explicit frontmatter date wins over the date in the filename.
+  const date = toDate(parsed.data.date ?? datePrefix?.[1], inputPath);
+
+  return {
+    file,
+    inputPath,
+    outputPath: `${stem}.html`,
+    url,
+    type: ext === ".md" ? "markdown" : "html",
+    body: parsed.content,
+    data: { ...parsed.data, url, date, inputPath },
+  };
+}
+
+function toDate(value, inputPath) {
+  if (value === undefined || value === null || value === "") return undefined;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new FluxError(`Invalid date "${value}"`, { file: inputPath });
+  }
+  return date;
+}
+
+function buildCollections(pages) {
+  const collections = { all: [], root: [] };
+
+  for (const page of pages) {
+    collections.all.push(page.data);
+
+    const slash = page.inputPath.indexOf("/");
+    if (slash === -1) {
+      collections.root.push(page.data);
+      continue;
+    }
+
+    const name = page.inputPath.slice(0, slash);
+    if (RESERVED_COLLECTIONS.has(name)) {
+      throw new FluxError(
+        `The folder name "${name}" is reserved for the built-in collections.all and collections.root. Rename the folder.`,
+        { file: page.inputPath },
+      );
+    }
+    const list = (collections[name] ??= []);
+    // blog/index.md is the page that lists the blog, not a post in it.
+    if (page.inputPath !== `${name}/index.md` && page.inputPath !== `${name}/index.html`) {
+      list.push(page.data);
+    }
+  }
+
+  for (const list of Object.values(collections)) list.sort(newestFirst);
+  return collections;
+}
+
+function newestFirst(a, b) {
+  if (a.date && b.date) return b.date - a.date || a.inputPath.localeCompare(b.inputPath);
+  if (a.date) return -1;
+  if (b.date) return 1;
+  return a.inputPath.localeCompare(b.inputPath);
+}
+
+/** _data/site.json -> data.site, _data/blog/authors.json -> data.blog.authors */
+async function loadData(root) {
+  const dataDir = path.join(root, "_data");
+  const files = await fg(["**/*.json"], { cwd: dataDir }).catch(() => []);
+  const data = {};
+
+  for (const file of files.sort()) {
+    let value;
+    try {
+      value = JSON.parse(await fs.readFile(path.join(dataDir, file), "utf8"));
+    } catch (error) {
+      throw new FluxError(`Invalid JSON: ${error.message}`, {
+        file: `_data/${file}`,
+        cause: error,
+      });
+    }
+
+    const keys = file.replace(/\.json$/i, "").split("/");
+    let target = data;
+    for (const key of keys.slice(0, -1)) target = target[key] ??= {};
+    target[keys.at(-1)] = value;
+  }
+
+  return data;
+}
+
+/** Glob that ignores a folder, if that folder is inside the project. */
+function folderGlob(root, dir) {
+  if (!dir) return [];
+  const rel = path.relative(root, dir);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return [];
+  return [`${rel.split(path.sep).join("/")}/**`];
+}
