@@ -2,4 +2,4 @@
 "@zetafield/flux": patch
 ---
 
-Faster scans on large sites. Flux reads every page when the dev server starts and again after each edit; that read is now about ten times faster. On a 10,000-page site, an edit shows in the dev server in about 1.4 seconds instead of 3.6, and the first page loads in under 3 seconds instead of 5.5.
+Faster scans on large sites. On a benchmark site with 10,000 pages, the first page loads in under 3 seconds, down from 5.5 seconds. Edits appear in about 1.4 seconds, down from 3.6 seconds.
