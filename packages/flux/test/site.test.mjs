@@ -2,6 +2,7 @@
 // page looks like, the collections and the global data.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -679,22 +680,39 @@ describe("incremental scans (createScanner)", () => {
 
   test("a change during a scan is in the next one", async () => {
     const files = { ...start };
-    for (let i = 0; i < 300; i++) files[`posts/${String(i).padStart(3, "0")}.md`] = `# ${i}`;
+    for (let i = 0; i < 1000; i++) files[`posts/${String(i).padStart(4, "0")}.md`] = `# ${i}`;
     const { root, options, scanner, change } = await project(files);
     await scanner.scan();
 
-    await change({ "posts/150.md": "---\ntitle: First\n---\n" });
-    const first = scanner.scan();
+    await change({ "posts/0500.md": "---\ntitle: First\n---\n" });
+    let firstDone = false;
+    const first = scanner.scan().then((site) => ((firstDone = true), site));
     // The scan reads pages in batches of 100, letting other work run between.
     await setImmediate();
-    await writeFiles(root, { "posts/299.md": "---\ntitle: During\n---\n" });
-    scanner.change(path.join(root, "posts/299.md"));
+    assert.equal(firstDone, false, "the first scan is still running");
+    // Synchronously, so the first scan can't finish in between.
+    writeFileSync(path.join(root, "posts/0999.md"), "---\ntitle: During\n---\n");
+    scanner.change(path.join(root, "posts/0999.md"));
     const second = scanner.scan();
 
-    const site = await first;
-    assert.equal(site.byUrl.get("/posts/150").data.title, "First");
-    assertSameSite(await second, await scanSite(options));
-    assert.equal((await second).byUrl.get("/posts/299").data.title, "During");
+    const before = await first;
+    assert.equal(before.byUrl.get("/posts/0500").data.title, "First");
+    assert.equal(before.byUrl.get("/posts/0999").body, "# 999", "the first scan's snapshot");
+    const after = await second;
+    assert.equal(after.byUrl.get("/posts/0500").data.title, "First", "the second has both edits");
+    assert.equal(after.byUrl.get("/posts/0999").data.title, "During");
+    assertSameSite(after, await scanSite(options));
+  });
+
+  test("a page replaced by a folder of the same name", async () => {
+    const { root, scanner, scan } = await project();
+    await scan();
+    await fs.rm(path.join(root, "docs/guide.md"));
+    await fs.mkdir(path.join(root, "docs/guide.md"));
+    scanner.change(path.join(root, "docs/guide.md"));
+    const site = await scan();
+    assert.equal(site.byUrl.has("/docs/guide"), false);
+    assert.ok(site.byUrl.has("/"), "the other pages are still there");
   });
 
   test("the scans before and after a change don't share changed objects", async () => {

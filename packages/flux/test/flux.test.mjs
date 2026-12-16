@@ -244,6 +244,47 @@ describe("build", () => {
     }
   });
 
+  test("build watch mode scans the whole site on each rebuild", async () => {
+    // Only blog/ is watched: build watch mode doesn't see a new _data folder
+    // or the public folder, but the next rebuild must.
+    const root = await site({
+      "blog/index.md": "Name: {{ data.site.name }}",
+      "blog/post.md": "Post",
+      "blog/other.md": "Other",
+    });
+    const watcher = await buildSite(root, {}, { build: { watch: {} } });
+    const built = () =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("no rebuild in 10s")), 10_000);
+        const onEvent = (event) => {
+          if (event.code !== "END" && event.code !== "ERROR") return;
+          clearTimeout(timer);
+          watcher.off("event", onEvent);
+          resolve(event.code === "ERROR" ? (event.error.errors?.[0] ?? event.error) : null);
+        };
+        watcher.on("event", onEvent);
+      });
+    const edit = async (file, content) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const done = built();
+      await writeFiles(root, { [file]: content });
+      return done;
+    };
+
+    try {
+      assert.equal(await built(), null);
+      await writeFiles(root, { "_data/site.json": '{ "name": "Flux" }' });
+      assert.equal(await edit("blog/post.md", "Post v2"), null);
+      assert.match(await read(root, "blog/index.html"), /Name: Flux/);
+
+      await writeFiles(root, { "public/blog/other.html": "static" });
+      const error = await edit("blog/post.md", "Post v3");
+      assert.match(error?.message, /blog\/other\.md and public\/blog\/other\.html would both be/);
+    } finally {
+      await watcher.close();
+    }
+  });
+
   test("page URLs include Vite's base", async () => {
     const files = {
       "index.md":

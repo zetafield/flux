@@ -1,6 +1,6 @@
 import fg from "fast-glob";
 import matter from "gray-matter";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -100,9 +100,11 @@ export async function readPages(options, paths, { unchanged, checkPublic = true 
 }
 
 /**
- * A scanner for a site that changes, as in the dev server: told which files
+ * A scanner for a site that changes, in the dev server: told which files
  * changed, each scan reads only those again. Every scan gives the same site
- * as scanSite would at that moment, or fails with the same error.
+ * as scanSite would at that moment, or fails with the same error, as long
+ * as every change in the project is reported. Vite's dev watcher reports
+ * them all; build watch mode doesn't, so builds use scanSite.
  *
  * - A changed page is read again; the other pages are reused as they are.
  * - A changed file that isn't a known page, or no longer exists, runs
@@ -166,11 +168,12 @@ export function createScanner(options) {
     const changes = pending;
     pending = noChanges();
     try {
-      // A changed file that isn't a page, or is gone, may change which files
-      // are pages: a new page, a removed one, or a draft or ignored file.
+      // A changed file that isn't a page, or is no longer a file, may change
+      // which files are pages: a new page, a removed one (or one replaced by
+      // a folder), or a draft or ignored file.
       const discover =
         !site ||
-        [...changes.files].some((file) => !pages.has(file) || !existsSync(path.join(root, file)));
+        [...changes.files].some((file) => !pages.has(file) || !isFile(path.join(root, file)));
       const nextPaths = discover ? await discoverPages(options) : paths;
       const samePaths = nextPaths === paths || sameList(nextPaths, paths);
       const pagesChanged = !samePaths || [...changes.files].some((file) => pages.has(file));
@@ -195,6 +198,10 @@ export function createScanner(options) {
       throw error;
     }
   }
+}
+
+function isFile(file) {
+  return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
 function isInside(dir, file) {

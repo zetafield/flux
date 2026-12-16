@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { FluxError } from "./errors.mjs";
 import { createRenderer, TEMPLATE_DIRS } from "./render.mjs";
-import { createScanner } from "./site.mjs";
+import { createScanner, scanSite } from "./site.mjs";
 
 export { FluxError };
 
@@ -20,23 +20,30 @@ export function flux(options = {}) {
   let root;
   /** @type {Promise<{ site: any, render: Function, content: Function, byFile: Map<string, any> }> | null} */
   let state = null;
-  /** Keeps the pages it has read, and reads again only what changed. */
+  /** Dev: keeps the pages it has read, and reads again only what changed. */
   let scanner = null;
   /** The HTML entries the build started with. */
   let inputs = new Set();
 
   function load() {
     if (state) return state;
-    scanner ??= createScanner({
+    const scanOptions = {
       root,
       publicDir: config.publicDir,
       outDir: path.resolve(root, config.build.outDir),
       base: pathBase(config.base),
       drafts: options.drafts,
       ignore: options.ignore,
-    });
+    };
     const current = (async () => {
-      const site = await scanner.scan();
+      // The dev server reports every change in the project, so it can scan
+      // incrementally. Build watch mode only sees the files it watches (not
+      // a new _data folder or the public folder), so each rebuild scans the
+      // whole site.
+      const site =
+        config.command === "build"
+          ? await scanSite(scanOptions)
+          : await (scanner ??= createScanner(scanOptions)).scan();
       // A new renderer each time: templates may have changed, and content
       // rendered before may show other pages (collections) that did.
       const { render, content } = await createRenderer(site, {
