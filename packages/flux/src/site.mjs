@@ -1,6 +1,6 @@
 import fg from "fast-glob";
 import matter from "gray-matter";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -16,6 +16,9 @@ const RESERVED_FIELDS = [
   ["inputPath", "Flux sets it to the page's file"],
   ["content", "it is the page's rendered content"],
 ];
+
+/** @typedef {ReturnType<typeof readPage>} Page */
+/** @typedef {ReturnType<typeof buildSite>} Site */
 
 /**
  * @typedef {object} ScanOptions
@@ -74,8 +77,13 @@ export async function discoverPages({ root, publicDir, outDir, drafts = false, i
  *
  * @param {ScanOptions} options
  * @param {string[]} paths From discoverPages.
+ * @param {object} [reuse]
+ * @param {Map<string, Page>} [reuse.unchanged] Pages by input path whose
+ *   files haven't changed since they were read: used as they are.
+ * @param {boolean} [reuse.checkPublic] Check unchanged pages against the
+ *   public folder again, after it changed.
  */
-export async function readPages(options, paths) {
+export async function readPages(options, paths, { unchanged, checkPublic = true } = {}) {
   const { root, base = "/" } = options;
   const pages = [];
   const byUrl = new Map();
@@ -83,11 +91,126 @@ export async function readPages(options, paths) {
     // Pages are read synchronously, which is much faster. Every 100 pages,
     // the dev server gets to answer requests in between.
     if (pages.length > 0 && pages.length % 100 === 0) await setImmediate();
-    const page = readPage(root, inputPath, base);
-    indexPage(options, byUrl, page);
+    const known = unchanged?.get(inputPath);
+    const page = known ?? readPage(root, inputPath, base);
+    indexPage(options, byUrl, page, !known || checkPublic);
     pages.push(page);
   }
   return { pages, byUrl };
+}
+
+/**
+ * A scanner for a site that changes, in the dev server: told which files
+ * changed, each scan reads only those again. Every scan gives the same site
+ * as scanSite would at that moment, or fails with the same error, as long
+ * as every change in the project is reported. Vite's dev watcher reports
+ * them all; build watch mode doesn't, so builds use scanSite.
+ *
+ * - A changed page is read again; the other pages are reused as they are.
+ * - A changed file that isn't a known page, or no longer exists, runs
+ *   discovery again: new, removed and renamed pages, drafts and ignored
+ *   files are found as in a fresh scan. Whether the watcher called it an
+ *   addition, a change or a removal doesn't matter.
+ * - _data is loaded again only when a file in it changed.
+ * - A change in the public folder checks every page against it again.
+ * - Templates don't change the site model: with only those changed, a scan
+ *   gives the same site object as before.
+ *
+ * Scans run one at a time. A scan works from the changes reported before it
+ * started; later ones wait for the next scan. A scan that fails keeps
+ * nothing, so the next one does its work again.
+ *
+ * @param {ScanOptions} options
+ */
+export function createScanner(options) {
+  const { root, publicDir } = options;
+  /** The last site scanned, and its pages by input path. */
+  let site = null;
+  let pages = new Map();
+  let paths = null;
+  let pending = noChanges();
+  let queue = Promise.resolve();
+
+  function noChanges() {
+    return { files: new Set(), data: false, public: false };
+  }
+
+  return {
+    /**
+     * Report a file that was added, changed or removed.
+     *
+     * @param {string} file Absolute path.
+     */
+    change(file) {
+      if (publicDir && isInside(publicDir, file)) {
+        pending.public = true;
+        return;
+      }
+      if (!isInside(root, file)) return;
+      const rel = toPosix(path.relative(root, file));
+      const slash = rel.indexOf("/");
+      const top = slash === -1 ? null : rel.slice(0, slash);
+      if (top === "_data") pending.data = true;
+      // _layouts, _includes and other _ folders hold no pages.
+      else if (top?.startsWith("_")) return;
+      else pending.files.add(rel);
+    },
+
+    /** The site as it is now. @returns {Promise<Site>} */
+    scan() {
+      const result = queue.then(next);
+      queue = result.catch(() => {});
+      return result;
+    },
+  };
+
+  async function next() {
+    const changes = pending;
+    pending = noChanges();
+    try {
+      // A changed file that isn't a page, or is no longer a file, may change
+      // which files are pages: a new page, a removed one (or one replaced by
+      // a folder), or a draft or ignored file.
+      const discover =
+        !site ||
+        [...changes.files].some((file) => !pages.has(file) || !isFile(path.join(root, file)));
+      const nextPaths = discover ? await discoverPages(options) : paths;
+      const samePaths = nextPaths === paths || sameList(nextPaths, paths);
+      const pagesChanged = !samePaths || [...changes.files].some((file) => pages.has(file));
+      if (site && !pagesChanged && !changes.data && !changes.public) return site;
+
+      const unchanged = new Map(pages);
+      for (const file of changes.files) unchanged.delete(file);
+      const read = await readPages(options, nextPaths, {
+        unchanged,
+        checkPublic: !site || changes.public,
+      });
+      const data = !site || changes.data ? await loadData(root) : site.data;
+
+      site = buildSite(options, read.pages, data, read.byUrl);
+      paths = nextPaths;
+      pages = new Map(read.pages.map((page) => [page.inputPath, page]));
+      return site;
+    } catch (error) {
+      for (const file of changes.files) pending.files.add(file);
+      pending.data ||= changes.data;
+      pending.public ||= changes.public;
+      throw error;
+    }
+  }
+}
+
+function isFile(file) {
+  return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+function isInside(dir, file) {
+  const rel = path.relative(dir, file);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+function sameList(a, b) {
+  return a?.length === b?.length && a.every((item, i) => item === b[i]);
 }
 
 /**
@@ -117,14 +240,14 @@ function indexPages(options, pages) {
 }
 
 /** Add a page to the URL index. Throws if it clashes with another page or a public file. */
-function indexPage({ root, publicDir }, byUrl, page) {
+function indexPage({ root, publicDir }, byUrl, page, checkPublic = true) {
   const existing = byUrl.get(page.url);
   if (existing) {
     throw new FluxError(
       `Two files map to the same URL ${page.url}: ${existing.inputPath} and ${page.inputPath}`,
     );
   }
-  checkPublicFile(root, publicDir, page);
+  if (checkPublic) checkPublicFile(root, publicDir, page);
   byUrl.set(page.url, page);
 }
 
@@ -147,7 +270,10 @@ export function readPage(root, inputPath, base) {
 
   let parsed;
   try {
-    parsed = matter(raw);
+    // With options, gray-matter doesn't cache. Its cache keeps every version
+    // of every file, and after a failed parse it returns the file as if it
+    // had no frontmatter. Flux keeps parsed pages itself (createScanner).
+    parsed = matter(raw, {});
   } catch (error) {
     throw new FluxError(`Invalid frontmatter: ${error.message}`, { file: inputPath, cause: error });
   }

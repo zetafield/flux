@@ -244,6 +244,47 @@ describe("build", () => {
     }
   });
 
+  test("build watch mode scans the whole site on each rebuild", async () => {
+    // Only blog/ is watched: build watch mode doesn't see a new _data folder
+    // or the public folder, but the next rebuild must.
+    const root = await site({
+      "blog/index.md": "Name: {{ data.site.name }}",
+      "blog/post.md": "Post",
+      "blog/other.md": "Other",
+    });
+    const watcher = await buildSite(root, {}, { build: { watch: {} } });
+    const built = () =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("no rebuild in 10s")), 10_000);
+        const onEvent = (event) => {
+          if (event.code !== "END" && event.code !== "ERROR") return;
+          clearTimeout(timer);
+          watcher.off("event", onEvent);
+          resolve(event.code === "ERROR" ? (event.error.errors?.[0] ?? event.error) : null);
+        };
+        watcher.on("event", onEvent);
+      });
+    const edit = async (file, content) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const done = built();
+      await writeFiles(root, { [file]: content });
+      return done;
+    };
+
+    try {
+      assert.equal(await built(), null);
+      await writeFiles(root, { "_data/site.json": '{ "name": "Flux" }' });
+      assert.equal(await edit("blog/post.md", "Post v2"), null);
+      assert.match(await read(root, "blog/index.html"), /Name: Flux/);
+
+      await writeFiles(root, { "public/blog/other.html": "static" });
+      const error = await edit("blog/post.md", "Post v3");
+      assert.match(error?.message, /blog\/other\.md and public\/blog\/other\.html would both be/);
+    } finally {
+      await watcher.close();
+    }
+  });
+
   test("page URLs include Vite's base", async () => {
     const files = {
       "index.md":
@@ -503,6 +544,57 @@ describe("site API", () => {
         after = await fluxPlugin.api.getSite();
       }
       assert.equal(after.collections.blog[0].title, "Third");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("in dev, edits to pages, layouts and data show without a restart", async () => {
+    const root = await site({
+      "index.md":
+        "{% for post in collections.blog %}[{{ post.title }}] {% endfor %}{{ data.site.name }}",
+      "blog/2025-01-01-a.md": "---\ntitle: A\n---\nAlpha",
+      "blog/2025-02-01-b.md": "---\ntitle: B\n---\nBeta",
+      "_data/site.json": '{ "name": "One" }',
+      "_layouts/base.liquid": '<html><body class="v1">{{ content }}</body></html>',
+    });
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [flux()],
+      server: { host: "127.0.0.1", port: 0 },
+    });
+    const shows = async (url, pattern) => {
+      let body;
+      for (let i = 0; i < 100; i++) {
+        body = await (await fetch(new URL(url, server.resolvedUrls.local[0]))).text();
+        if (pattern.test(body)) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.fail(`${url} never showed ${pattern}:\n${body}`);
+    };
+    try {
+      await server.listen();
+      await shows("/", /\[B\] \[A\] One/);
+
+      // A new date moves A first in its collection.
+      await writeFiles(root, {
+        "blog/2025-01-01-a.md": "---\ntitle: A2\ndate: 2025-03-01\n---\nAlpha",
+      });
+      await shows("/", /\[A2\] \[B\] One/);
+      await writeFiles(root, { "blog/2025-02-01-b.md": "---\ntitle: B\n---\nBeta, edited" });
+      await shows("/blog/b", /Beta, edited/);
+      await writeFiles(root, {
+        "_layouts/base.liquid": '<html><body class="v2">{{ content }}</body></html>',
+      });
+      await shows("/blog/b", /class="v2"/);
+      await writeFiles(root, { "_data/site.json": '{ "name": "Two" }' });
+      await shows("/", /\[A2\] \[B\] Two/);
+      // A draft isn't a page, and doesn't change the others.
+      await writeFiles(root, { "blog/_c.md": "---\ntitle: C\n---\n" });
+      await shows("/", /\[A2\] \[B\] Two/);
+      assert.equal((await fetch(new URL("/blog/_c", server.resolvedUrls.local[0]))).status, 404);
     } finally {
       await server.close();
     }

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { FluxError } from "./errors.mjs";
 import { createRenderer, TEMPLATE_DIRS } from "./render.mjs";
-import { scanSite } from "./site.mjs";
+import { createScanner, scanSite } from "./site.mjs";
 
 export { FluxError };
 
@@ -20,20 +20,32 @@ export function flux(options = {}) {
   let root;
   /** @type {Promise<{ site: any, render: Function, content: Function, byFile: Map<string, any> }> | null} */
   let state = null;
+  /** Dev: keeps the pages it has read, and reads again only what changed. */
+  let scanner = null;
   /** The HTML entries the build started with. */
   let inputs = new Set();
 
   function load() {
     if (state) return state;
+    const scanOptions = {
+      root,
+      publicDir: config.publicDir,
+      outDir: path.resolve(root, config.build.outDir),
+      base: pathBase(config.base),
+      drafts: options.drafts,
+      ignore: options.ignore,
+    };
     const current = (async () => {
-      const site = await scanSite({
-        root,
-        publicDir: config.publicDir,
-        outDir: path.resolve(root, config.build.outDir),
-        base: pathBase(config.base),
-        drafts: options.drafts,
-        ignore: options.ignore,
-      });
+      // The dev server reports every change in the project, so it can scan
+      // incrementally. Build watch mode only sees the files it watches (not
+      // a new _data folder or the public folder), so each rebuild scans the
+      // whole site.
+      const site =
+        config.command === "build"
+          ? await scanSite(scanOptions)
+          : await (scanner ??= createScanner(scanOptions)).scan();
+      // A new renderer each time: templates may have changed, and content
+      // rendered before may show other pages (collections) that did.
       const { render, content } = await createRenderer(site, {
         markdown: options.markdown,
         warn: (message) => config.logger.warn(message),
@@ -53,17 +65,31 @@ export function flux(options = {}) {
     return path.join(root, page.outputPath);
   }
 
-  function invalidate() {
+  /**
+   * A file changed. Content, templates and data change pages: the next load
+   * scans and renders again. The public folder can clash with pages, so the
+   * next scan checks it, but its own changes are Vite's to reload.
+   *
+   * @param {string} file Added, changed or removed.
+   * @returns {boolean} Whether pages changed.
+   */
+  function changed(file) {
+    if (config.publicDir && isInside(config.publicDir, file)) {
+      scanner?.change(file);
+      state = null;
+      return false;
+    }
+    if (!isContent(file)) return false;
+    scanner?.change(file);
     state = null;
+    return true;
   }
 
   /** Content, templates and data: anything that can change a page. */
   function isContent(file) {
-    const rel = path.relative(root, file);
-    if (rel.startsWith("..") || path.isAbsolute(rel)) return false;
-    if (config.publicDir && !path.relative(config.publicDir, file).startsWith("..")) return false;
-    const top = rel.split(path.sep)[0];
-    return /\.(md|html|liquid)$/.test(rel) || top === "_data" || TEMPLATE_DIRS.includes(top);
+    if (!isInside(root, file)) return false;
+    const top = path.relative(root, file).split(path.sep)[0];
+    return /\.(md|html|liquid)$/.test(file) || top === "_data" || TEMPLATE_DIRS.includes(top);
   }
 
   return {
@@ -144,7 +170,7 @@ export function flux(options = {}) {
     },
 
     watchChange(id) {
-      if (isContent(id)) invalidate();
+      changed(id);
     },
 
     async resolveId(id, importer, resolveOptions) {
@@ -191,9 +217,7 @@ export function flux(options = {}) {
     // Dev: render pages on request, then hand them to Vite like any HTML file.
     configureServer(server) {
       const reload = (file) => {
-        if (!isContent(file)) return;
-        invalidate();
-        server.ws.send({ type: "full-reload", path: "*" });
+        if (changed(file)) server.ws.send({ type: "full-reload", path: "*" });
       };
       server.watcher.on("add", reload);
       server.watcher.on("unlink", reload);
@@ -265,8 +289,7 @@ export function flux(options = {}) {
     },
 
     handleHotUpdate({ file, server }) {
-      if (!isContent(file)) return;
-      invalidate();
+      if (!changed(file)) return;
       server.ws.send({ type: "full-reload", path: "*" });
       return [];
     },
@@ -348,6 +371,11 @@ function stripBase(url, base) {
   if (base === "/") return url;
   if (!url.startsWith(base)) return null;
   return url.slice(base.length - 1);
+}
+
+function isInside(dir, file) {
+  const rel = path.relative(dir, file);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
 function toPosix(file) {
