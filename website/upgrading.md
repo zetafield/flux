@@ -2,6 +2,18 @@
 title: Upgrading
 ---
 
+## From 0.8 to 0.9
+
+Nothing to change: upgrade Flux and keep your site as it is.
+
+```bash
+npm install --save-dev @zetafield/flux@^0.9.0
+```
+
+In the dev server, editing a page now reads only that page again instead of the whole site, and global data is reloaded only when a file in `_data` changes. In our benchmark, on a Linux server with 10,000 pages in folders of about 1,000, an edit showed in about a quarter of a second instead of about one. Times vary by system, and very large folders can be slower to edit on some systems; see [Development and Production](/concepts#development-and-production). Builds still read the whole site each time.
+
+An invalid frontmatter edit is now reported every time. Before, if the same invalid text came back after a fix, the dev server could accept it.
+
 ## From 0.7 to 0.8
 
 Flux 0.8 needs Vite 8.4 or a later 8.x version, and Node.js 22.12 or higher. Vite 7 and Node.js 20 are no longer supported. Node.js 20 reached its end of life in April 2026.
