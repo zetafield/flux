@@ -1,10 +1,12 @@
 // Benchmarks Flux on generated sites: a production build, the dev server's
 // start and first pages, and how long an edit takes to show. Each size and
-// mode runs in its own process, so its memory is its own.
+// mode gets a freshly generated site and its own process, so its timings and
+// memory are its own.
 //
 // Usage: node scripts/bench.mjs [pages...] [--highlight] [--only flux|build|dev]
 //   node scripts/bench.mjs                  1,000 and 5,000 pages
 //   node scripts/bench.mjs 500 2000 10000 --highlight
+// Sites have at least 6 pages: home, archive, about and three posts.
 //
 // flux:  Flux's own work, without Vite: scan the site and render every page.
 // build: vite build, from start to the files written.
@@ -25,9 +27,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const MODES = ["flux", "build", "dev"];
+const MIN_PAGES = 6;
+const USAGE = "Usage: node scripts/bench.mjs [pages...] [--highlight] [--only flux|build|dev]";
 
 function report({ pages, flux, build, dev }) {
   const ms = (value) => `${Math.round(value).toLocaleString("en")} ms`;
@@ -51,17 +56,30 @@ function report({ pages, flux, build, dev }) {
   }
 }
 
-async function measure(mode, pages, highlight) {
+/** Generate the site here, then measure it in a child process. */
+async function run(mode, pages, highlight) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "flux-bench-"));
   try {
     await generate(root, pages);
-    const options = { markdown: { highlight } };
-    if (mode === "flux") return await measureFlux(root, options);
-    if (mode === "build") return await measureBuild(root, options);
-    return await measureDev(root, options);
+    // File system events from writing the site can arrive late (FSEvents on
+    // macOS). In the dev server, they would make Flux scan the site again.
+    await setTimeout(2000);
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [fileURLToPath(import.meta.url), "--child", mode, root, highlight],
+      { maxBuffer: 1 << 24 },
+    );
+    return JSON.parse(stdout.trim().split("\n").at(-1));
   } finally {
     await fs.rm(root, { recursive: true, force: true, maxRetries: 5 });
   }
+}
+
+async function measure(mode, root, highlight) {
+  const options = { markdown: { highlight } };
+  if (mode === "flux") return await measureFlux(root, options);
+  if (mode === "build") return await measureBuild(root, options);
+  return await measureDev(root, options);
 }
 
 async function measureFlux(root, options) {
@@ -111,7 +129,7 @@ async function measureDev(root, options) {
       const response = await fetch(origin + url);
       const body = await response.text();
       if (response.status === 200 && body.includes(text)) return;
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await setTimeout(5);
     }
     throw new Error(`${url} never showed ${text}`);
   };
@@ -279,9 +297,15 @@ title: About
   for (const dir of ["_data", "_includes", "_layouts", "assets", "posts"]) {
     await fs.mkdir(path.join(root, dir), { recursive: true });
   }
-  await Promise.all(
-    Object.entries(files).map(([file, content]) => fs.writeFile(path.join(root, file), content)),
-  );
+  // In batches, to stay under the limit of open files.
+  const entries = Object.entries(files);
+  for (let i = 0; i < entries.length; i += 64) {
+    await Promise.all(
+      entries
+        .slice(i, i + 64)
+        .map(([file, content]) => fs.writeFile(path.join(root, file), content)),
+    );
+  }
 }
 
 // After everything above is defined.
@@ -289,20 +313,33 @@ await main(process.argv.slice(2));
 
 async function main(args) {
   if (args[0] === "--child") {
-    const [, mode, pages, highlight] = args;
-    const result = await measure(mode, Number(pages), highlight === "true");
+    const [, mode, root, highlight] = args;
+    const result = await measure(mode, root, highlight === "true");
     result.rss = process.resourceUsage().maxRSS * 1024;
     console.log(JSON.stringify(result));
     process.exit(0); // The dev server keeps the process alive after close()
   }
 
-  const highlight = args.includes("--highlight");
-  const onlyAt = args.indexOf("--only");
-  const modes = onlyAt === -1 ? MODES : [args[onlyAt + 1]];
-  if (!modes.every((mode) => MODES.includes(mode))) {
-    throw new Error(`--only takes one of: ${MODES.join(", ")}`);
+  let highlight = false;
+  let modes = MODES;
+  const sizes = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--highlight") highlight = true;
+    else if (arg === "--only" && MODES.includes(args[i + 1])) modes = [args[++i]];
+    else if (/^\d+$/.test(arg) && Number(arg) >= MIN_PAGES) sizes.push(Number(arg));
+    else {
+      const problem =
+        arg === "--only"
+          ? `--only takes one of: ${MODES.join(", ")}`
+          : /^\d+$/.test(arg)
+            ? `${arg} pages is too few: the site has at least ${MIN_PAGES}.`
+            : `Unknown argument: ${arg}`;
+      console.error(problem);
+      console.error(USAGE);
+      process.exit(1);
+    }
   }
-  const sizes = args.filter((arg) => /^\d+$/.test(arg)).map(Number);
   if (sizes.length === 0) sizes.push(1000, 5000);
 
   const { version } = await import("vite");
@@ -313,14 +350,7 @@ async function main(args) {
 
   for (const pages of sizes) {
     const row = { pages };
-    for (const mode of modes) {
-      const { stdout } = await promisify(execFile)(
-        process.execPath,
-        [fileURLToPath(import.meta.url), "--child", mode, pages, highlight],
-        { maxBuffer: 1 << 24 },
-      );
-      row[mode] = JSON.parse(stdout.trim().split("\n").at(-1));
-    }
+    for (const mode of modes) row[mode] = await run(mode, pages, highlight);
     report(row);
   }
 }
