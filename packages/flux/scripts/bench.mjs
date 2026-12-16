@@ -3,12 +3,15 @@
 // mode gets a freshly generated site and its own process, so its timings and
 // memory are its own.
 //
-// Usage: node scripts/bench.mjs [pages...] [--highlight] [--only flux|build|dev]
+// Usage: node scripts/bench.mjs [pages...] [--highlight] [--only flux|scan|build|dev]
 //   node scripts/bench.mjs                  1,000 and 5,000 pages
 //   node scripts/bench.mjs 500 2000 10000 --highlight
 // Sites have at least 6 pages: home, archive, about and three posts.
 //
 // flux:  Flux's own work, without Vite: scan the site and render every page.
+// scan:  the dev server's incremental scanner, without Vite: the first scan,
+//        then a scan after an edit, an addition, a deletion and a rename
+//        (the median of five each).
 // build: vite build, from start to the files written.
 // dev:   vite dev. start is createServer and listen. first page includes
 //        the scan; edit is from saving a post to the page showing it.
@@ -17,10 +20,15 @@
 // table and a code block, in a layout that lists recent posts. The archive
 // page lists every post.
 //
-// Known limit (Vite 8.4): build time per page grows with the page count.
-// For each page, Vite's HTML plugin searches the whole bundle for the page's
-// entry chunk (`Object.values(bundle).find(...)` in generateBundle). With
-// that search made once, 10,000 pages build in about 56s instead of 283s.
+// Known limits:
+// - Vite 8.4: build time per page grows with the page count. For each page,
+//   Vite's HTML plugin searches the whole bundle for the page's entry chunk
+//   (`Object.values(bundle).find(...)` in generateBundle). With that search
+//   made once, 10,000 pages build in about 56s instead of 283s. Reported in
+//   https://github.com/vitejs/vite/issues/24476
+// - In dev, after a change, Vite's file watcher lists the changed file's
+//   folder and checks every file in it: about 1s for the 10,000 posts in
+//   posts/ here. Edits are much faster with smaller folders.
 
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -30,11 +38,11 @@ import { fileURLToPath } from "node:url";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 
-const MODES = ["flux", "build", "dev"];
+const MODES = ["flux", "scan", "build", "dev"];
 const MIN_PAGES = 6;
 const USAGE = "Usage: node scripts/bench.mjs [pages...] [--highlight] [--only flux|build|dev]";
 
-function report({ pages, flux, build, dev }) {
+function report({ pages, flux, scan, build, dev }) {
   const ms = (value) => `${Math.round(value).toLocaleString("en")} ms`;
   const perPage = (value) => `${(value / pages).toFixed(2)} ms/page`;
   const mb = (bytes) => `${Math.round(bytes / 2 ** 20)} MB`;
@@ -43,6 +51,12 @@ function report({ pages, flux, build, dev }) {
   if (flux) {
     console.log(
       `  flux   scan ${ms(flux.scan)}, render ${ms(flux.render)} (${perPage(flux.render)}), ${mb(flux.rss)}`,
+    );
+  }
+  if (scan) {
+    console.log(
+      `  scan   first ${ms(scan.first)}, after an edit ${ms(scan.edit)}, addition ${ms(scan.added)}, ` +
+        `deletion ${ms(scan.removed)}, rename ${ms(scan.renamed)}, ${mb(scan.rss)}`,
     );
   }
   if (build) {
@@ -78,6 +92,7 @@ async function run(mode, pages, highlight) {
 async function measure(mode, root, highlight) {
   const options = { markdown: { highlight } };
   if (mode === "flux") return await measureFlux(root, options);
+  if (mode === "scan") return await measureScan(root);
   if (mode === "build") return await measureBuild(root, options);
   return await measureDev(root, options);
 }
@@ -92,6 +107,53 @@ async function measureFlux(root, options) {
   const { render } = await createRenderer(site, options);
   await Promise.all(site.pages.map((page) => render(page)));
   return { scan, render: performance.now() - start };
+}
+
+async function measureScan(root) {
+  const { createScanner } = await import("../src/site.mjs");
+  const scanner = createScanner({ root, outDir: path.join(root, "dist") });
+  const posts = path.join(root, "posts");
+  const time = async (change) => {
+    const files = await change();
+    for (const file of files) scanner.change(path.join(posts, file));
+    const start = performance.now();
+    await scanner.scan();
+    return performance.now() - start;
+  };
+  const median = async (change) => {
+    const times = [];
+    for (let i = 0; i < 5; i++) times.push(await time(() => change(i)));
+    return times.sort((a, b) => a - b)[2];
+  };
+
+  const start = performance.now();
+  await scanner.scan();
+  const first = performance.now() - start;
+
+  const edited = postFile(3);
+  const source = await fs.readFile(path.join(posts, edited), "utf8");
+  const added = (i) => `2030-01-01-added-${i}.md`;
+  const renamed = postFile(2);
+  return {
+    first,
+    edit: await median(async (i) => {
+      await fs.writeFile(path.join(posts, edited), `${source}\nEdit ${i}\n`);
+      return [edited];
+    }),
+    added: await median(async (i) => {
+      await fs.writeFile(path.join(posts, added(i)), "---\ntitle: Added\n---\n");
+      return [added(i)];
+    }),
+    removed: await median(async (i) => {
+      await fs.rm(path.join(posts, added(i)));
+      return [added(i)];
+    }),
+    renamed: await median(async (i) => {
+      const [from, to] = i % 2 ? ["renamed.md", renamed] : [renamed, "renamed.md"];
+      await fs.rename(path.join(posts, from), path.join(posts, to));
+      return [from, to];
+    }),
+  };
 }
 
 async function measureBuild(root, options) {
