@@ -26,9 +26,10 @@
 //   (`Object.values(bundle).find(...)` in generateBundle). With that search
 //   made once, 10,000 pages build in about 56s instead of 283s. Reported in
 //   https://github.com/vitejs/vite/issues/24476
-// - In dev, after a change, Vite's file watcher lists the changed file's
-//   folder and checks every file in it: about 1s for the 10,000 posts in
-//   posts/ here. Edits are much faster with smaller folders.
+// - In dev on Linux, after a change, Vite's file watcher lists the changed
+//   file's folder and checks every file in it: about 1s for the 10,000 posts
+//   in posts/ here. Edits are much faster with smaller folders. macOS
+//   (FSEvents) doesn't do this.
 
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -40,7 +41,7 @@ import { promisify } from "node:util";
 
 const MODES = ["flux", "scan", "build", "dev"];
 const MIN_PAGES = 6;
-const USAGE = "Usage: node scripts/bench.mjs [pages...] [--highlight] [--only flux|build|dev]";
+const USAGE = `Usage: node scripts/bench.mjs [pages...] [--highlight] [--only ${MODES.join("|")}]`;
 
 function report({ pages, flux, scan, build, dev }) {
   const ms = (value) => `${Math.round(value).toLocaleString("en")} ms`;
@@ -113,16 +114,19 @@ async function measureScan(root) {
   const { createScanner } = await import("../src/site.mjs");
   const scanner = createScanner({ root, outDir: path.join(root, "dist") });
   const posts = path.join(root, "posts");
-  const time = async (change) => {
-    const files = await change();
+  /** Make a change, report its files, and time the scan. Then check it took effect. */
+  const time = async (name, change) => {
+    const { files, shows } = await change();
     for (const file of files) scanner.change(path.join(posts, file));
     const start = performance.now();
-    await scanner.scan();
-    return performance.now() - start;
+    const site = await scanner.scan();
+    const ms = performance.now() - start;
+    if (!shows(site)) throw new Error(`The scan after the ${name} doesn't show it.`);
+    return ms;
   };
-  const median = async (change) => {
+  const median = async (name, change) => {
     const times = [];
-    for (let i = 0; i < 5; i++) times.push(await time(() => change(i)));
+    for (let i = 0; i < 5; i++) times.push(await time(name, () => change(i)));
     return times.sort((a, b) => a - b)[2];
   };
 
@@ -136,22 +140,27 @@ async function measureScan(root) {
   const renamed = postFile(2);
   return {
     first,
-    edit: await median(async (i) => {
+    edit: await median("edit", async (i) => {
       await fs.writeFile(path.join(posts, edited), `${source}\nEdit ${i}\n`);
-      return [edited];
+      return {
+        files: [edited],
+        shows: (site) => site.byUrl.get("/posts/post-3").body.includes(`Edit ${i}`),
+      };
     }),
-    added: await median(async (i) => {
+    added: await median("addition", async (i) => {
       await fs.writeFile(path.join(posts, added(i)), "---\ntitle: Added\n---\n");
-      return [added(i)];
+      return { files: [added(i)], shows: (site) => site.byUrl.has(`/posts/added-${i}`) };
     }),
-    removed: await median(async (i) => {
+    removed: await median("deletion", async (i) => {
       await fs.rm(path.join(posts, added(i)));
-      return [added(i)];
+      return { files: [added(i)], shows: (site) => !site.byUrl.has(`/posts/added-${i}`) };
     }),
-    renamed: await median(async (i) => {
+    renamed: await median("rename", async (i) => {
       const [from, to] = i % 2 ? ["renamed.md", renamed] : [renamed, "renamed.md"];
       await fs.rename(path.join(posts, from), path.join(posts, to));
-      return [from, to];
+      const [gone, there] =
+        i % 2 ? ["/posts/renamed", "/posts/post-2"] : ["/posts/post-2", "/posts/renamed"];
+      return { files: [from, to], shows: (site) => site.byUrl.has(there) && !site.byUrl.has(gone) };
     }),
   };
 }

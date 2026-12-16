@@ -10,7 +10,7 @@ Nothing to change: upgrade Flux and keep your site as it is.
 npm install --save-dev @zetafield/flux@^0.9.0
 ```
 
-In the dev server, an edit now reads only the changed files again instead of the whole site. On a site with 10,000 pages in folders of about 1,000, an edit shows in about a quarter of a second instead of about one. Very large folders are slower to edit; see [Development and Production](/concepts#development-and-production). Builds still read the whole site each time.
+In the dev server, editing a page now reads only that page again instead of the whole site, and global data is reloaded only when a file in `_data` changes. In our benchmark, on a Linux server with 10,000 pages in folders of about 1,000, an edit showed in about a quarter of a second instead of about one. Times vary by system, and very large folders can be slower to edit on some systems; see [Development and Production](/concepts#development-and-production). Builds still read the whole site each time.
 
 An invalid frontmatter edit is now reported every time. Before, if the same invalid text came back after a fix, the dev server could accept it.
 

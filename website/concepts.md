@@ -240,7 +240,7 @@ The same pipeline runs for both, so a page that works in development works in pr
 
 - Pages are rendered when you open them
 - The browser reloads when a page, layout or data file changes
-- After a change, Flux reads only the changed files again, so large sites stay quick to edit
+- When you edit a page, Flux reads only that page again, so large sites stay quick to edit. Global data is reloaded when a file in `_data` changes
 - Errors show in the browser, naming the file
 
 **Production** (`npm run build`):
@@ -249,7 +249,7 @@ The same pipeline runs for both, so a page that works in development works in pr
 - Vite bundles, minifies and hashes the assets
 - The output goes to `dist/`
 
-On a very large site, split big folders into smaller ones, such as `blog/2025/`. After each change, Vite's file watcher checks every file in the changed file's folder: about a tenth of a second for 1,000 files, and about a second for 10,000. A post in `blog/2025/` is still in `collections.blog`, and its URL is `/blog/2025/post`.
+Very large folders can slow down edits on some systems, because Vite's file watcher may need to check the other files in the changed file's folder. If edits feel slow, try splitting posts into smaller folders, such as `blog/2025/`. These posts still belong to `collections.blog`, and `blog/2025/post.md` is at `/blog/2025/post`.
 
 To rebuild `dist/` whenever something changes, run `vite build --watch`. Changed and new pages, layouts and data are rebuilt. After removing a page, restart it: Vite keeps building the pages it started with, so Flux stops with an error naming the removed page.
 
