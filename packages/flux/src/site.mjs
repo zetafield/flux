@@ -3,6 +3,7 @@ import matter from "gray-matter";
 import { existsSync, readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { FluxError } from "./errors.mjs";
 
 const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})-/;
@@ -54,7 +55,10 @@ export async function scanSite({
     const isDraft = path.posix.basename(inputPath).startsWith("_");
     if (isDraft && !drafts) continue;
 
-    const page = await readPage(root, inputPath, base);
+    // Pages are read synchronously, which is much faster. Every 100 pages,
+    // the dev server gets to answer requests in between.
+    if (pages.length > 0 && pages.length % 100 === 0) await setImmediate();
+    const page = readPage(root, inputPath, base);
     const existing = byUrl.get(page.url);
     if (existing) {
       throw new FluxError(
@@ -82,11 +86,11 @@ export async function scanSite({
   };
 }
 
-async function readPage(root, inputPath, base) {
+function readPage(root, inputPath, base) {
   const file = path.join(root, inputPath);
   // Windows line endings (CRLF) become \n, so Markdown, Liquid and line
-  // numbers see the same text on every system. Read in one call: for many
-  // small files, that is about ten times faster than fs.promises.readFile.
+  // numbers see the same text on every system. readFileSync is about ten
+  // times faster than fs.promises.readFile for many small files.
   const raw = readFileSync(file, "utf8").replace(/\r\n?/g, "\n");
 
   let parsed;
