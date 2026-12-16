@@ -1,5 +1,11 @@
 # @zetafield/flux
 
+## 0.8.1
+
+### Patch Changes
+
+- 07ce07e: Faster scans on large sites. On a benchmark site with 10,000 pages, the first page loads in under 3 seconds, down from 5.5 seconds. Edits appear in about 1.4 seconds, down from 3.6 seconds.
+
 ## 0.8.0
 
 ### Minor Changes
