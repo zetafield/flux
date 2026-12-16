@@ -18,23 +18,40 @@ const RESERVED_FIELDS = [
 ];
 
 /**
+ * @typedef {object} ScanOptions
+ * @property {string} root
+ * @property {string} [publicDir]
+ * @property {string} [outDir]
+ * @property {string} [base] Where the site lives, like "/docs/". Page URLs in
+ *   templates include it; routing uses URLs without it.
+ * @property {boolean} [drafts]
+ * @property {string[]} [ignore]
+ */
+
+/**
  * Scan the project once and build the site model: every page, its URL, the
  * collections and the global data. Rendering reads from this model and never
  * touches the file system for other pages.
+ *
+ * @param {ScanOptions} options
  */
+export async function scanSite(options) {
+  const paths = await discoverPages(options);
+  const { pages, byUrl } = await readPages(options, paths);
+  const data = await loadData(options.root);
+  return buildSite(options, pages, data, byUrl);
+}
+
 /**
- * @param {object} options
- * @param {string} [options.base] Where the site lives, like "/docs/". Page URLs
- *   in templates include it; routing uses URLs without it.
+ * The pages' files, relative to root with forward slashes, sorted. Leaves
+ * out everything that isn't a page: folders starting with _ (layouts,
+ * includes, data), node_modules, README.md, the public and output folders,
+ * the site's own ignore patterns, and drafts unless they're wanted.
+ *
+ * @param {ScanOptions} options
+ * @returns {Promise<string[]>}
  */
-export async function scanSite({
-  root,
-  publicDir,
-  outDir,
-  base = "/",
-  drafts = false,
-  ignore = [],
-}) {
+export async function discoverPages({ root, publicDir, outDir, drafts = false, ignore = [] }) {
   const files = await fg(["**/*.{md,html}"], {
     cwd: root,
     ignore: [
@@ -47,46 +64,81 @@ export async function scanSite({
     ],
   });
   files.sort();
+  return drafts ? files : files.filter((file) => !path.posix.basename(file).startsWith("_"));
+}
 
+/**
+ * Read and parse each page, in order, and index it by URL. Each page is
+ * checked for clashes as soon as it's read, so errors come in file order
+ * and a scan stops at the first one.
+ *
+ * @param {ScanOptions} options
+ * @param {string[]} paths From discoverPages.
+ */
+export async function readPages(options, paths) {
+  const { root, base = "/" } = options;
   const pages = [];
   const byUrl = new Map();
-
-  for (const inputPath of files) {
-    const isDraft = path.posix.basename(inputPath).startsWith("_");
-    if (isDraft && !drafts) continue;
-
+  for (const inputPath of paths) {
     // Pages are read synchronously, which is much faster. Every 100 pages,
     // the dev server gets to answer requests in between.
     if (pages.length > 0 && pages.length % 100 === 0) await setImmediate();
     const page = readPage(root, inputPath, base);
-    const existing = byUrl.get(page.url);
-    if (existing) {
-      throw new FluxError(
-        `Two files map to the same URL ${page.url}: ${existing.inputPath} and ${page.inputPath}`,
-      );
-    }
-    byUrl.set(page.url, page);
+    indexPage(options, byUrl, page);
     pages.push(page);
-
-    // Vite copies public/ into the output as is, so one file would replace the other.
-    if (publicDir && existsSync(path.join(publicDir, page.outputPath))) {
-      const publicFile = path.relative(root, path.join(publicDir, page.outputPath));
-      throw new FluxError(
-        `${page.inputPath} and ${toPosix(publicFile)} would both be ${page.outputPath}. Rename or remove one.`,
-      );
-    }
   }
+  return { pages, byUrl };
+}
 
+/**
+ * The site model from pages that are already read: the URL index and the
+ * collections. Doesn't read the pages' files again.
+ *
+ * @param {ScanOptions} options
+ * @param {ReturnType<typeof readPage>[]} pages In file order.
+ * @param {object} data From loadData.
+ * @param {Map<string, ReturnType<typeof readPage>>} [byUrl] The pages by URL,
+ *   from readPages. Without it, the pages are indexed and checked here.
+ */
+export function buildSite(options, pages, data, byUrl = indexPages(options, pages)) {
   return {
-    root,
+    root: options.root,
     pages,
     byUrl,
-    data: await loadData(root),
+    data,
     collections: buildCollections(pages),
   };
 }
 
-function readPage(root, inputPath, base) {
+function indexPages(options, pages) {
+  const byUrl = new Map();
+  for (const page of pages) indexPage(options, byUrl, page);
+  return byUrl;
+}
+
+/** Add a page to the URL index. Throws if it clashes with another page or a public file. */
+function indexPage({ root, publicDir }, byUrl, page) {
+  const existing = byUrl.get(page.url);
+  if (existing) {
+    throw new FluxError(
+      `Two files map to the same URL ${page.url}: ${existing.inputPath} and ${page.inputPath}`,
+    );
+  }
+  checkPublicFile(root, publicDir, page);
+  byUrl.set(page.url, page);
+}
+
+/** Vite copies public/ into the output as is, so one file would replace the other. */
+function checkPublicFile(root, publicDir, page) {
+  if (!publicDir || !existsSync(path.join(publicDir, page.outputPath))) return;
+  const publicFile = path.relative(root, path.join(publicDir, page.outputPath));
+  throw new FluxError(
+    `${page.inputPath} and ${toPosix(publicFile)} would both be ${page.outputPath}. Rename or remove one.`,
+  );
+}
+
+/** One page: its URL, output path, frontmatter and body. */
+export function readPage(root, inputPath, base) {
   const file = path.join(root, inputPath);
   // Windows line endings (CRLF) become \n, so Markdown, Liquid and line
   // numbers see the same text on every system. readFileSync is about ten
@@ -184,7 +236,7 @@ function newestFirst(a, b) {
 }
 
 /** _data/site.json -> data.site, _data/blog/authors.json -> data.blog.authors */
-async function loadData(root) {
+export async function loadData(root) {
   const dataDir = path.join(root, "_data");
   const files = await fg(["**/*.json"], { cwd: dataDir }).catch(() => []);
   const data = {};
