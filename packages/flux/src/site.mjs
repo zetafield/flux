@@ -37,13 +37,9 @@ const RESERVED_FIELDS = [
  */
 export async function scanSite(options) {
   const paths = await discoverPages(options);
-  const pages = await readPages(options, paths);
-  const data = await loadData(options.root).catch((error) => {
-    // As in readPages: a clash between pages is reported first.
-    indexPages(options, pages);
-    throw error;
-  });
-  return buildSite(options, pages, data);
+  const { pages, byUrl } = await readPages(options, paths);
+  const data = await loadData(options.root);
+  return buildSite(options, pages, data, byUrl);
 }
 
 /**
@@ -72,7 +68,9 @@ export async function discoverPages({ root, publicDir, outDir, drafts = false, i
 }
 
 /**
- * Read and parse each page, in order.
+ * Read and parse each page, in order, and index it by URL. Each page is
+ * checked for clashes as soon as it's read, so errors come in file order
+ * and a scan stops at the first one.
  *
  * @param {ScanOptions} options
  * @param {string[]} paths From discoverPages.
@@ -80,20 +78,16 @@ export async function discoverPages({ root, publicDir, outDir, drafts = false, i
 export async function readPages(options, paths) {
   const { root, base = "/" } = options;
   const pages = [];
+  const byUrl = new Map();
   for (const inputPath of paths) {
     // Pages are read synchronously, which is much faster. Every 100 pages,
     // the dev server gets to answer requests in between.
     if (pages.length > 0 && pages.length % 100 === 0) await setImmediate();
-    try {
-      pages.push(readPage(root, inputPath, base));
-    } catch (error) {
-      // Errors come in file order: a clash between the pages before this
-      // one is reported first, as when each page was checked once read.
-      indexPages(options, pages);
-      throw error;
-    }
+    const page = readPage(root, inputPath, base);
+    indexPage(options, byUrl, page);
+    pages.push(page);
   }
-  return pages;
+  return { pages, byUrl };
 }
 
 /**
@@ -101,33 +95,37 @@ export async function readPages(options, paths) {
  * collections. Doesn't read the pages' files again.
  *
  * @param {ScanOptions} options
- * @param {ReturnType<typeof readPage>[]} pages From readPages, in file order.
+ * @param {ReturnType<typeof readPage>[]} pages In file order.
  * @param {object} data From loadData.
+ * @param {Map<string, ReturnType<typeof readPage>>} [byUrl] The pages by URL,
+ *   from readPages. Without it, the pages are indexed and checked here.
  */
-export function buildSite(options, pages, data) {
+export function buildSite(options, pages, data, byUrl = indexPages(options, pages)) {
   return {
     root: options.root,
     pages,
-    byUrl: indexPages(options, pages),
+    byUrl,
     data,
     collections: buildCollections(pages),
   };
 }
 
-/** Pages by URL. Throws at the first page that clashes with another file. */
-function indexPages({ root, publicDir }, pages) {
+function indexPages(options, pages) {
   const byUrl = new Map();
-  for (const page of pages) {
-    const existing = byUrl.get(page.url);
-    if (existing) {
-      throw new FluxError(
-        `Two files map to the same URL ${page.url}: ${existing.inputPath} and ${page.inputPath}`,
-      );
-    }
-    byUrl.set(page.url, page);
-    checkPublicFile(root, publicDir, page);
-  }
+  for (const page of pages) indexPage(options, byUrl, page);
   return byUrl;
+}
+
+/** Add a page to the URL index. Throws if it clashes with another page or a public file. */
+function indexPage({ root, publicDir }, byUrl, page) {
+  const existing = byUrl.get(page.url);
+  if (existing) {
+    throw new FluxError(
+      `Two files map to the same URL ${page.url}: ${existing.inputPath} and ${page.inputPath}`,
+    );
+  }
+  checkPublicFile(root, publicDir, page);
+  byUrl.set(page.url, page);
 }
 
 /** Vite copies public/ into the output as is, so one file would replace the other. */

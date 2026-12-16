@@ -334,6 +334,40 @@ describe("clashes", () => {
     );
   });
 
+  test("buildSite checks pages it's given for clashes", async () => {
+    const root = await site({ "a.html": "", "a.md": "" });
+    const pages = ["a.html", "a.md"].map((file) => ({
+      url: "/a",
+      inputPath: file,
+      outputPath: "a.html",
+    }));
+    assert.throws(
+      () => buildSite({ root }, pages, {}),
+      /^FluxError: Two files map to the same URL \/a/,
+    );
+  });
+
+  test("a scan stops at the first error: fixing it shows the next", async () => {
+    // Each invalid frontmatter is used once in this file: gray-matter keeps
+    // what it parsed, by content, for the life of the process.
+    const cases = [
+      [{ "a.html": "" }, {}],
+      [{ "public/a.html": "" }, { publicDir: "public" }],
+    ];
+    for (const [clash, extra] of cases) {
+      const invalid = `---\ntitle: [after a clash with ${Object.keys(clash)[0]}\n---\n`;
+      const root = await site({ ...clash, "a.md": "", "b.md": invalid });
+      const options = { root, ...extra };
+      if (options.publicDir) options.publicDir = path.join(root, options.publicDir);
+
+      assert.match((await scanError(options)).message, /would both be a\.html|same URL \/a/);
+      await writeFiles(root, { [Object.keys(clash)[0]]: null });
+      const error = await scanError(options);
+      assert.match(error.message, /^Invalid frontmatter: /);
+      assert.equal(error.file, "b.md");
+    }
+  });
+
   test("errors come in file order, and before data errors", async () => {
     // a.html and a.md clash; b.md, after them, has bad frontmatter.
     let root = await site({ "a.html": "", "a.md": "", "b.md": "---\nurl: x\n---\n" });
@@ -370,9 +404,11 @@ describe("the steps of a scan", () => {
     const options = { root, base: "/docs/", publicDir: path.join(root, "public") };
     const fresh = await scanSite(options);
 
-    const pages = await readPages(options, await discoverPages(options));
+    const { pages, byUrl } = await readPages(options, await discoverPages(options));
     const data = await loadData(root);
     await fs.rm(path.join(root, "blog"), { recursive: true });
+    assertSameSite(buildSite(options, pages, data, byUrl), fresh);
+    // Without the index from readPages, buildSite makes it.
     assertSameSite(buildSite(options, pages, data), fresh);
   });
 
@@ -381,9 +417,11 @@ describe("the steps of a scan", () => {
     for (let i = 0; i < 250; i++) files[`posts/${String(i).padStart(3, "0")}.md`] = `# ${i}`;
     const root = await site(files);
     const paths = await discoverPages({ root });
-    const pages = await readPages({ root }, paths);
+    const { pages, byUrl } = await readPages({ root }, paths);
     assert.deepEqual(inputPaths(pages), paths);
     assert.equal(pages[249].body, "# 249");
+    assert.equal(byUrl.size, 250);
+    assert.equal(byUrl.get("/posts/249"), pages[249]);
   });
 });
 
