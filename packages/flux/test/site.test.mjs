@@ -7,7 +7,15 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 import { FluxError } from "../src/errors.mjs";
-import { buildSite, discoverPages, loadData, readPages, scanSite } from "../src/site.mjs";
+import { setImmediate } from "node:timers/promises";
+import {
+  buildSite,
+  createScanner,
+  discoverPages,
+  loadData,
+  readPages,
+  scanSite,
+} from "../src/site.mjs";
 
 const tempDirs = [];
 after(() => Promise.all(tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true }))));
@@ -474,6 +482,232 @@ describe("repeat scans", () => {
       "_data/site.json": "{}",
     });
     assertSameSite(await scanSite({ root }), await scanSite({ root }));
+  });
+});
+
+describe("gray-matter's cache", () => {
+  test("the same invalid frontmatter fails every scan", async () => {
+    const root = await site({ "index.md": "---\ntitle: [fails every time\n---\n" });
+    for (let i = 0; i < 3; i++) {
+      assert.match((await scanError({ root })).message, /^Invalid frontmatter: /);
+    }
+  });
+});
+
+describe("incremental scans (createScanner)", () => {
+  const start = {
+    "index.md": "---\ntitle: Home\n---\n",
+    "about.html": "---\ntitle: About\n---\n<p>About</p>",
+    "blog/index.md": "---\ntitle: Blog\n---\n",
+    "blog/2025-01-01-a.md": "---\ntitle: A\n---\nA",
+    "blog/2025-02-01-b.md": "---\ntitle: B\n---\nB",
+    "docs/guide.md": "---\ntitle: Guide\n---\n",
+    "_data/site.json": '{"name": "One"}',
+    "_layouts/base.liquid": "{{ content }}",
+    "public/robots.txt": "",
+  };
+
+  /** A project with a scanner, and a way to change it as the watcher reports. */
+  async function project(files = start, extra = {}) {
+    const root = await site(files);
+    const options = {
+      root,
+      publicDir: path.join(root, "public"),
+      outDir: path.join(root, "dist"),
+      ...extra,
+    };
+    const scanner = createScanner(options);
+    return {
+      root,
+      options,
+      scanner,
+      /** Write (or with null, remove) files and report each change. */
+      async change(changes) {
+        for (const [file, content] of Object.entries(changes)) {
+          await writeFiles(root, { [file]: content });
+          scanner.change(path.join(root, file));
+        }
+      },
+      /** The scanner's site, which must be the same as a fresh scan's. */
+      async scan() {
+        const site = await scanner.scan();
+        assertSameSite(site, await scanSite(options));
+        return site;
+      },
+      /** The scanner fails as a fresh scan does. */
+      async fails() {
+        const error = await scanner.scan().then(
+          () => assert.fail("the scan should fail"),
+          (error) => error,
+        );
+        const fresh = await scanError(options);
+        assert.equal(error.message, fresh.message);
+        return error;
+      },
+    };
+  }
+
+  test("an edit reads that page again and reuses the others and the data", async () => {
+    const { change, scan } = await project();
+    const before = await scan();
+    await change({ "blog/2025-01-01-a.md": "---\ntitle: A, edited\n---\nA2" });
+    const after = await scan();
+
+    for (const [i, page] of after.pages.entries()) {
+      if (page.inputPath === "blog/2025-01-01-a.md") {
+        assert.notEqual(page, before.pages[i]);
+        assert.equal(page.data.title, "A, edited");
+      } else {
+        assert.equal(page, before.pages[i], `${page.inputPath} is reused`);
+      }
+    }
+    assert.equal(after.data, before.data, "the data isn't loaded again");
+  });
+
+  test("nothing that changes the site model gives the same site", async () => {
+    const { change, scan, scanner } = await project();
+    const before = await scan();
+    await change({ "_layouts/base.liquid": "<main>{{ content }}</main>" });
+    await change({ "_includes/new.liquid": "new" });
+    await change({ "blog/_draft.md": "draft" });
+    await change({ "README.md": "readme" });
+    await change({ "notes.txt": "text" });
+    assert.equal(await scan(), before);
+    assert.equal(await scanner.scan(), before, "and again, with no changes");
+  });
+
+  test("every change gives the same site as a fresh scan", async () => {
+    const { change, scan } = await project();
+    await scan();
+    const steps = [
+      // Frontmatter that moves a post to the front of its collection.
+      { "blog/2025-01-01-a.md": "---\ntitle: A\ndate: 2025-12-01\n---\nA" },
+      // A new page, in a new collection, then removed.
+      { "notes/2025-03-01-n.md": "---\ntitle: N\n---\n" },
+      { "notes/2025-03-01-n.md": null },
+      // A rename.
+      { "docs/guide.md": null, "docs/start.md": "---\ntitle: Guide\n---\n" },
+      // Data: changed, added and removed.
+      { "_data/site.json": '{"name": "Two"}' },
+      { "_data/blog/authors.json": '{"ada": {"name": "Ada"}}' },
+      { "_data/blog/authors.json": null },
+      // An HTML page and Windows line endings.
+      { "about.html": "---\r\ntitle: About us\r\n---\r\n<p>Us</p>" },
+      // Several changes at once.
+      {
+        "blog/2025-02-01-b.md": "---\ntitle: B2\n---\n",
+        "blog/2025-03-01-c.md": "---\ntitle: C\n---\n",
+        "_data/site.json": '{"name": "Three"}',
+      },
+    ];
+    for (const step of steps) {
+      await change(step);
+      await scan();
+    }
+  });
+
+  test("drafts and ignored files, as the options say", async () => {
+    const drafts = await project(start, { drafts: true, ignore: ["docs/**"] });
+    await drafts.scan();
+    await drafts.change({ "blog/_draft.md": "---\ntitle: Draft\n---\n" });
+    assert.ok((await drafts.scan()).byUrl.has("/blog/_draft"));
+    await drafts.change({ "docs/guide.md": "---\ntitle: Ignored\n---\n" });
+    await drafts.change({ "docs/new.md": "new" });
+    assert.equal((await drafts.scan()).byUrl.has("/docs/new"), false);
+  });
+
+  test("new and removed files are found from the file system", async () => {
+    const { change, scan, scanner, root } = await project();
+    await scan();
+    await change({ "new.md": "---\ntitle: New\n---\n" });
+    assert.ok((await scan()).byUrl.has("/new"));
+    await change({ "new.md": null });
+    assert.equal((await scan()).byUrl.has("/new"), false);
+
+    // Removed and written again before the next scan: read again.
+    await writeFiles(root, { "index.md": null });
+    scanner.change(path.join(root, "index.md"));
+    await writeFiles(root, { "index.md": "---\ntitle: Home again\n---\n" });
+    scanner.change(path.join(root, "index.md"));
+    assert.equal((await scan()).byUrl.get("/").data.title, "Home again");
+  });
+
+  test("errors are the same as a fresh scan's, until fixed", async () => {
+    const { change, scan, fails, scanner } = await project();
+    await scan();
+
+    const invalid = "---\ntitle: [an edit that breaks\n---\n";
+    await change({ "blog/2025-01-01-a.md": invalid });
+    assert.equal((await fails()).file, "blog/2025-01-01-a.md");
+    // A failed scan keeps nothing: with no new changes, it fails again.
+    await fails();
+    await change({ "blog/2025-01-01-a.md": "---\ntitle: A\n---\n" });
+    await scan();
+    // The same broken content again fails again.
+    await change({ "blog/2025-01-01-a.md": invalid });
+    await fails();
+    await change({ "blog/2025-01-01-a.md": "---\ntitle: A\n---\n" });
+
+    // A new file that clashes with a page, then removed.
+    await change({ "about.md": "" });
+    assert.match((await fails()).message, /^Two files map to the same URL \/about/);
+    await change({ "about.md": null });
+    await scan();
+
+    // Invalid JSON in _data, then fixed.
+    await change({ "_data/site.json": "{" });
+    assert.match((await fails()).message, /^Invalid JSON/);
+    await change({ "_data/site.json": '{"name": "Fixed"}' });
+    assert.equal((await scan()).data.site.name, "Fixed");
+
+    // A reserved folder name.
+    await change({ "all/page.md": "" });
+    assert.match((await fails()).message, /reserved for the built-in collections/);
+    await change({ "all/page.md": null });
+    await scan();
+    assert.equal((await scanner.scan()).byUrl.has("/all/page"), false);
+  });
+
+  test("a file in public that clashes with a page, then removed", async () => {
+    const { change, scan, fails } = await project();
+    await scan();
+    await change({ "public/about.html": "static" });
+    assert.match((await fails()).message, /about\.html and public\/about\.html would both be/);
+    await change({ "public/about.html": null });
+    await scan();
+  });
+
+  test("a change during a scan is in the next one", async () => {
+    const files = { ...start };
+    for (let i = 0; i < 300; i++) files[`posts/${String(i).padStart(3, "0")}.md`] = `# ${i}`;
+    const { root, options, scanner, change } = await project(files);
+    await scanner.scan();
+
+    await change({ "posts/150.md": "---\ntitle: First\n---\n" });
+    const first = scanner.scan();
+    // The scan reads pages in batches of 100, letting other work run between.
+    await setImmediate();
+    await writeFiles(root, { "posts/299.md": "---\ntitle: During\n---\n" });
+    scanner.change(path.join(root, "posts/299.md"));
+    const second = scanner.scan();
+
+    const site = await first;
+    assert.equal(site.byUrl.get("/posts/150").data.title, "First");
+    assertSameSite(await second, await scanSite(options));
+    assert.equal((await second).byUrl.get("/posts/299").data.title, "During");
+  });
+
+  test("the scans before and after a change don't share changed objects", async () => {
+    const { change, scan } = await project();
+    const before = await scan();
+    const beforeTitles = before.collections.blog.map((post) => post.title);
+    await change({ "blog/2025-02-01-b.md": "---\ntitle: B, edited\n---\n" });
+    await scan();
+    assert.deepEqual(
+      before.collections.blog.map((post) => post.title),
+      beforeTitles,
+      "an earlier site model doesn't change",
+    );
   });
 });
 

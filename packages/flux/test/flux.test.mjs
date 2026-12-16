@@ -508,6 +508,57 @@ describe("site API", () => {
     }
   });
 
+  test("in dev, edits to pages, layouts and data show without a restart", async () => {
+    const root = await site({
+      "index.md":
+        "{% for post in collections.blog %}[{{ post.title }}] {% endfor %}{{ data.site.name }}",
+      "blog/2025-01-01-a.md": "---\ntitle: A\n---\nAlpha",
+      "blog/2025-02-01-b.md": "---\ntitle: B\n---\nBeta",
+      "_data/site.json": '{ "name": "One" }',
+      "_layouts/base.liquid": '<html><body class="v1">{{ content }}</body></html>',
+    });
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [flux()],
+      server: { host: "127.0.0.1", port: 0 },
+    });
+    const shows = async (url, pattern) => {
+      let body;
+      for (let i = 0; i < 100; i++) {
+        body = await (await fetch(new URL(url, server.resolvedUrls.local[0]))).text();
+        if (pattern.test(body)) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.fail(`${url} never showed ${pattern}:\n${body}`);
+    };
+    try {
+      await server.listen();
+      await shows("/", /\[B\] \[A\] One/);
+
+      // A new date moves A first in its collection.
+      await writeFiles(root, {
+        "blog/2025-01-01-a.md": "---\ntitle: A2\ndate: 2025-03-01\n---\nAlpha",
+      });
+      await shows("/", /\[A2\] \[B\] One/);
+      await writeFiles(root, { "blog/2025-02-01-b.md": "---\ntitle: B\n---\nBeta, edited" });
+      await shows("/blog/b", /Beta, edited/);
+      await writeFiles(root, {
+        "_layouts/base.liquid": '<html><body class="v2">{{ content }}</body></html>',
+      });
+      await shows("/blog/b", /class="v2"/);
+      await writeFiles(root, { "_data/site.json": '{ "name": "Two" }' });
+      await shows("/", /\[A2\] \[B\] Two/);
+      // A draft isn't a page, and doesn't change the others.
+      await writeFiles(root, { "blog/_c.md": "---\ntitle: C\n---\n" });
+      await shows("/", /\[A2\] \[B\] Two/);
+      assert.equal((await fetch(new URL("/blog/_c", server.resolvedUrls.local[0]))).status, 404);
+    } finally {
+      await server.close();
+    }
+  });
+
   test("says when it is called too early", async () => {
     await assert.rejects(flux().api.getSite(), /needs Vite's resolved config/);
   });
