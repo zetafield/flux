@@ -164,6 +164,11 @@ Cloudflare Workers Builds connects to `terriblywise/flux` through the Cloudflare
 On pushes to `main`, it runs `pnpm site:build` and then `pnpm site:deploy` from the repository
 root to update [flux.terriblywise.com](https://flux.terriblywise.com). Branch previews are off.
 
+The site describes the version on npm, so it isn't deployed while changesets on `main` are waiting
+to be released. The build still passes, and its log says what it's waiting for. Merging the release
+PR deploys everything that waited. To deploy sooner, including docs for unreleased changes, run
+`pnpm site:build` and then `pnpm site:deploy --force` while logged in to Cloudflare.
+
 ## License
 
 [MIT](./LICENSE)
