@@ -4,7 +4,14 @@ title: Upgrading
 
 ## Moving to @terriblywise
 
-If your site uses the previous npm scope, remove the old Flux dependency from `package.json` and run `npm install --save-dev @terriblywise/flux`. Update the import in `vite.config.js` and anywhere else you use Flux.
+If your site uses `@zetafield/flux`, replace it with `@terriblywise/flux` by running these commands in your project directory.
+
+```bash
+npm uninstall @zetafield/flux
+npm install --save-dev @terriblywise/flux
+```
+
+Update the import in `vite.config.js` and anywhere else you import Flux.
 
 ```js
 import { flux } from "@terriblywise/flux";
@@ -89,14 +96,15 @@ Flux's options go into `flux()`. Whatever was under the `vite` key moves to the 
 Before, `flux.config.js`:
 
 ```js
+import { defineConfig } from "@zetafield/flux";
 import tailwind from "@tailwindcss/vite";
 
-export default {
+export default defineConfig({
   markdown: { highlight: true },
   vite: {
     plugins: [tailwind()],
   },
-};
+});
 ```
 
 After, `vite.config.js`:

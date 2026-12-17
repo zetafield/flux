@@ -3,4 +3,4 @@
 "@terriblywise/create-flux": patch
 ---
 
-Flux has moved to the `@terriblywise` npm scope. Update your dependency and imports to `@terriblywise/flux`. To start a new site, run `npm create @terriblywise/flux`.
+Flux has moved from `@zetafield/flux` to `@terriblywise/flux`. For an existing site, run `npm uninstall @zetafield/flux` followed by `npm install --save-dev @terriblywise/flux`, then update your imports to `@terriblywise/flux`. To start a new site, run `npm create @terriblywise/flux`.
