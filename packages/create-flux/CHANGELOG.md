@@ -1,4 +1,4 @@
-# @zetafield/create-flux
+# @terriblywise/create-flux
 
 ## 0.3.2
 

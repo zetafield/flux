@@ -1,4 +1,4 @@
-# @zetafield/flux
+# @terriblywise/flux
 
 ## 0.9.1
 
