@@ -1,6 +1,6 @@
 {
   "name": "@terriblywise/create-flux",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Create a new Flux site from a starter template. The native web, powered by Vite.",
   "type": "module",
   "bin": {

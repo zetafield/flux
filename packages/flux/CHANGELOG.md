@@ -1,5 +1,11 @@
 # @zetafield/flux
 
+## 0.9.1
+
+### Patch Changes
+
+- b06ca98: Flux has moved from `@zetafield/flux` to `@terriblywise/flux`. For an existing site, run `npm uninstall @zetafield/flux` followed by `npm install --save-dev @terriblywise/flux`, then update your imports to `@terriblywise/flux`. To start a new site, run `npm create @terriblywise/flux`.
+
 ## 0.9.0
 
 ### Minor Changes
