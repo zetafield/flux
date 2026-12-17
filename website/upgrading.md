@@ -2,12 +2,29 @@
 title: Upgrading
 ---
 
-## From 0.8 to 0.9
+## Moving to @terriblywise
 
-Nothing to change: upgrade Flux and keep your site as it is.
+If your site uses `@zetafield/flux`, replace it with `@terriblywise/flux` by running these commands in your project directory.
 
 ```bash
-npm install --save-dev @zetafield/flux@^0.9.0
+npm uninstall @zetafield/flux
+npm install --save-dev @terriblywise/flux
+```
+
+Update the import in `vite.config.js` and anywhere else you import Flux.
+
+```js
+import { flux } from "@terriblywise/flux";
+```
+
+For a new site, run `npm create @terriblywise/flux`.
+
+## From 0.8 to 0.9
+
+Flux 0.9 keeps your content, layouts and plugin options unchanged. If you're also switching npm scopes, follow the steps above to update your imports.
+
+```bash
+npm install --save-dev @terriblywise/flux@^0.9.0
 ```
 
 In the dev server, editing a page now reads only that page again instead of the whole site, and global data is reloaded only when a file in `_data` changes. In our benchmark, on a Linux server with 10,000 pages in folders of about 1,000, an edit showed in about a quarter of a second instead of about one. Times vary by system, and very large folders can be slower to edit on some systems; see [Development and Production](/concepts#development-and-production). Builds still read the whole site each time.
@@ -21,7 +38,7 @@ Flux 0.8 needs Vite 8.4 or a later 8.x version, and Node.js 22.12 or higher. Vit
 Upgrade Vite and Flux together:
 
 ```bash
-npm install --save-dev vite@^8.4.0 @zetafield/flux@^0.8.0
+npm install --save-dev vite@^8.4.0 @terriblywise/flux
 ```
 
 Your content, layouts, data and Flux options stay as they are. If your `vite.config.js` has other plugins, check that they support Vite 8. For changes in Vite itself, see [Vite's migration guide](https://vite.dev/guide/migration).
@@ -55,7 +72,7 @@ Flux 0.3 is a [Vite](https://vite.dev) plugin. The `flux` command and `flux.conf
 ### 1. Install Vite and the New Flux
 
 ```bash
-npm install --save-dev vite @zetafield/flux@latest
+npm install --save-dev vite @terriblywise/flux@latest
 ```
 
 ### 2. Update the Scripts
@@ -94,7 +111,7 @@ After, `vite.config.js`:
 
 ```js
 import tailwind from "@tailwindcss/vite";
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({

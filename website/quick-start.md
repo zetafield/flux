@@ -7,7 +7,7 @@ This guide walks you through creating a blog with Flux. You'll have a working si
 ## Create Your Project
 
 ```bash
-npm create @zetafield/flux
+npm create @terriblywise/flux
 ```
 
 Flux asks a few questions. For this tutorial, choose:

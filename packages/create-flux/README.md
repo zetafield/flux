@@ -1,19 +1,19 @@
-# @zetafield/create-flux
+# @terriblywise/create-flux
 
 Create a new [Flux](https://flux.zetafield.com) site from a starter template. The native web, powered by Vite.
 
 ## Usage
 
 ```bash
-npm create @zetafield/flux
+npm create @terriblywise/flux
 # Follow the interactive prompts
 
 # Or skip the prompts
-npm create @zetafield/flux my-site -- --yes
-npm create @zetafield/flux my-blog -- --yes --template blog
+npm create @terriblywise/flux my-site -- --yes
+npm create @terriblywise/flux my-blog -- --yes --template blog
 ```
 
-Templates: `empty`, `minimal` (default) and `blog`. Each creates a Vite project with the [Flux](https://www.npmjs.com/package/@zetafield/flux) plugin.
+Templates: `empty`, `minimal` (default) and `blog`. Each creates a Vite project with the [Flux](https://www.npmjs.com/package/@terriblywise/flux) plugin.
 
 Works with npm, pnpm, yarn, and bun.
 
@@ -25,7 +25,7 @@ For complete documentation, templates, and guides, visit:
 
 ## Repository
 
-**🐙 [GitHub Repository](https://github.com/zetafield/flux)**
+**🐙 [GitHub Repository](https://github.com/terriblywise/flux)**
 
 ## License
 

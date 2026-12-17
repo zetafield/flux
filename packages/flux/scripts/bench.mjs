@@ -288,7 +288,7 @@ ${paragraph(3)} Written by {{ data.authors[page.author].name }}.
 ## Example
 
 \`\`\`js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 
 export default {
   plugins: [flux({ markdown: { highlight: true } })],
