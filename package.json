@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "site:dev": "pnpm --filter website run dev",
     "site:build": "pnpm --filter website run build",
-    "site:deploy": "pnpm dlx cf@1.1.0 deploy website/_site",
+    "site:deploy": "node scripts/deploy-site.mjs",
     "site:preview": "pnpm --filter website run preview"
   },
   "devDependencies": {
