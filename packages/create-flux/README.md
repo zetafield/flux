@@ -1,6 +1,6 @@
 # @terriblywise/create-flux
 
-Create a new [Flux](https://flux.zetafield.com) site from a starter template. The native web, powered by Vite.
+Create a new [Flux](https://flux.terriblywise.com) site from a starter template. The native web, powered by Vite.
 
 ## Usage
 
@@ -21,7 +21,7 @@ Works with npm, pnpm, yarn, and bun.
 
 For complete documentation, templates, and guides, visit:
 
-**📖 [https://flux.zetafield.com](https://flux.zetafield.com)**
+**📖 [https://flux.terriblywise.com](https://flux.terriblywise.com)**
 
 ## Repository
 
