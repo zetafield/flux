@@ -1,5 +1,11 @@
 # @terriblywise/create-flux
 
+## 0.3.3
+
+### Patch Changes
+
+- b297033: Update documentation links in the package READMEs and minimal starter to [flux.terriblywise.com](https://flux.terriblywise.com).
+
 ## 0.3.2
 
 ### Patch Changes

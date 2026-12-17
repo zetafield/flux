@@ -1,6 +1,6 @@
 {
   "name": "@terriblywise/flux",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "The native web, powered by Vite. Write Markdown and HTML; Flux turns them into pages and Vite does the rest.",
   "type": "module",
   "types": "./src/index.d.ts",
