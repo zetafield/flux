@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
+    "test": "pnpm -r test && node --test scripts/deploy-site.test.mjs",
     "test:packaged": "node scripts/test-packaged.mjs",
     "test:plugins": "node scripts/test-plugins.mjs",
     "changeset": "changeset",
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.5",
+    "@changesets/get-release-plan": "^4.0.13",
     "@shopify/prettier-plugin-liquid": "^1.9.3",
     "prettier": "3.6.2",
     "prettier-plugin-css-singleline": "^0.1.2"
