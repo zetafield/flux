@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Tests Flux as npm users get it: packs @zetafield/flux and create-flux,
+// Tests Flux as npm users get it: packs @terriblywise/flux and create-flux,
 // creates a site from each starter outside this repo with the packed
 // create-flux, installs the packed Flux, then builds each site at / and
 // under /docs/ and loads its pages in the dev server.
@@ -38,6 +38,8 @@ try {
     "templates/blog/index.md",
     "README.md",
   ]);
+  assert.equal(flux.name, "@terriblywise/flux");
+  assert.equal(createFlux.name, "@terriblywise/create-flux");
   for (const [template, pages] of Object.entries(TEMPLATES)) {
     console.log(`\n${template} starter`);
     const site = await create(template, createFlux, flux);
@@ -57,6 +59,7 @@ async function create(template, createFlux, flux) {
   const args = ["create-flux", name, "--yes", "--template", template];
   await npm(["exec", "--yes", `--package=${createFlux.tarball}`, "--", ...args], work);
   const manifest = await readJson(path.join(site, "package.json"));
+  assert.ok(manifest.devDependencies[flux.name], "the starter depends on Flux");
   assert.match(manifest.devDependencies.vite, /^\^8\./, "the starter asks for Vite 8");
   // The empty starter has no pages yet: add one, as the quick start does.
   if (template === "empty") await fs.writeFile(path.join(site, "index.md"), "# Hello\n");
@@ -67,11 +70,11 @@ async function create(template, createFlux, flux) {
   await npm(["install", "--save-dev", ...install], site);
 
   const installed = {
-    "@zetafield/flux": await installedVersion(site, "@zetafield/flux"),
+    "@terriblywise/flux": await installedVersion(site, "@terriblywise/flux"),
     vite: await installedVersion(site, "vite"),
   };
   if (manifest.devDependencies.shiki) installed.shiki = await installedVersion(site, "shiki");
-  assert.equal(installed["@zetafield/flux"], flux.version, "the packed Flux is installed");
+  assert.equal(installed["@terriblywise/flux"], flux.version, "the packed Flux is installed");
   if (pinned.vite) assert.equal(installed.vite, pinned.vite);
   if (pinned.shiki && installed.shiki) assert.equal(installed.shiki, pinned.shiki);
   const list = Object.entries(installed).map(([pkg, v]) => `${pkg} ${v}`);

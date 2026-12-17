@@ -19,7 +19,7 @@ Output is static files that deploy anywhere: GitHub Pages, Netlify, Vercel, Clou
 Flux is a Vite plugin. Add it to `vite.config.js`, write your pages, and use Vite's own `dev`, `build` and `preview`:
 
 ```js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({

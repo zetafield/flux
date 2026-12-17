@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 // Records what Vite's transformIndexHtml hooks see, and injects tags that

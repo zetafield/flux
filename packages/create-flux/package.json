@@ -1,5 +1,5 @@
 {
-  "name": "@zetafield/create-flux",
+  "name": "@terriblywise/create-flux",
   "version": "0.3.1",
   "description": "Create a new Flux site from a starter template. The native web, powered by Vite.",
   "type": "module",
@@ -18,7 +18,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zetafield/flux.git",
+    "url": "git+https://github.com/terriblywise/flux.git",
     "directory": "packages/create-flux"
   },
   "scripts": {
@@ -31,7 +31,7 @@
     "prompts": "^2.4.2"
   },
   "devDependencies": {
-    "@zetafield/flux": "workspace:*",
+    "@terriblywise/flux": "workspace:*",
     "vite": "^8.4.0"
   }
 }

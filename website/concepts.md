@@ -174,7 +174,7 @@ Flux's options go in `vite.config.js`. Everything else there is [Vite's configur
 
 ```js
 import tailwind from "@tailwindcss/vite";
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -221,7 +221,7 @@ For dark mode, use the matching `--shiki-dark-…` variables, plus `--shiki-dark
 Flux reads Markdown with [marked](https://marked.js.org/), so marked's [extensions](https://marked.js.org/using_advanced#extensions) add syntax that plain Markdown doesn't have. For footnotes, install [marked-footnote](https://www.npmjs.com/package/marked-footnote) and pass it in `markdown.extensions`:
 
 ```js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import markedFootnote from "marked-footnote";
 import { defineConfig } from "vite";
 

@@ -14,7 +14,7 @@ const bin = path.join(here, "../bin/create-flux.mjs");
 const templates = path.join(here, "../templates");
 
 // Sites are created inside this package, so the scaffolded vite.config.js
-// resolves @zetafield/flux and vite from the workspace.
+// resolves @terriblywise/flux and vite from the workspace.
 const workDir = path.join(here, ".sites");
 after(() => fs.rm(workDir, { recursive: true, force: true }));
 
@@ -31,6 +31,12 @@ const exists = (file) =>
   );
 
 describe("create-flux", () => {
+  test("help shows the scoped create commands", async () => {
+    const { stdout } = await run(process.execPath, [bin, "--help"]);
+    assert.ok(stdout.includes("$ npm create @terriblywise/flux my-blog -- --yes --template blog"));
+    assert.ok(stdout.includes("$ pnpm create @terriblywise/flux"));
+  });
+
   test("workspace:* only in a pnpm workspace that has Flux in it", async () => {
     const tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "create-flux-")));
     try {
@@ -45,19 +51,19 @@ describe("create-flux", () => {
         const pkg = JSON.parse(
           await fs.readFile(path.join(root, "apps/site/package.json"), "utf8"),
         );
-        return pkg.devDependencies["@zetafield/flux"];
+        return pkg.devDependencies["@terriblywise/flux"];
       };
 
       const without = await fluxVersion("other", {
         "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
         "apps/web/package.json": '{ "name": "web" }',
       });
-      assert.notEqual(without, "workspace:*", "a workspace without Flux");
+      assert.ok(without && without !== "workspace:*", "a workspace without Flux");
 
       const withFlux = await fluxVersion("flux-fork", {
         "pnpm-workspace.yaml":
           "packages:\n  - 'apps/*' # sites\n  - \"libs/**\"\n  - '!**/test/**'\ncatalog:\n  vite: ^8\n",
-        "libs/vendor/flux/package.json": '{ "name": "@zetafield/flux" }',
+        "libs/vendor/flux/package.json": '{ "name": "@terriblywise/flux" }',
       });
       assert.equal(withFlux, "workspace:*", "Flux nested in the workspace");
     } finally {
@@ -72,7 +78,7 @@ describe("create-flux", () => {
     assert.equal(pkg.name, "minimal-site", "named after the folder");
     assert.deepEqual(pkg.scripts, { dev: "vite", build: "vite build", preview: "vite preview" });
     assert.ok(pkg.devDependencies.vite);
-    assert.ok(pkg.devDependencies["@zetafield/flux"]);
+    assert.ok(pkg.devDependencies["@terriblywise/flux"]);
     assert.equal(pkg.devDependencies.shiki, undefined, "no highlighting, so no Shiki");
     assert.equal(await exists(path.join(root, "flux.config.js")), false);
 

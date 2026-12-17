@@ -31,6 +31,6 @@ This is a small, passionate project built by developers who remember when making
 
 ## Get Involved
 
-Flux is open source! Found a bug? Have an idea? Want to contribute? Check out our [GitHub repository](https://github.com/zetafield/flux) – we'd love to hear from you.
+Flux is open source! Found a bug? Have an idea? Want to contribute? Check out our [GitHub repository](https://github.com/terriblywise/flux) – we'd love to hear from you.
 
 Thanks for checking out Flux. Now go build something awesome!

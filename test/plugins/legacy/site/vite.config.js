@@ -1,4 +1,4 @@
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import legacy from "@vitejs/plugin-legacy";
 import { defineConfig } from "vite";
 

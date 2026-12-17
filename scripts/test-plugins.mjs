@@ -73,7 +73,7 @@ async function create(name, flux) {
   }
   await npm(["install", "--save-dev", flux.tarball], site);
 
-  assert.equal(await installedVersion(site, "@zetafield/flux"), flux.version);
+  assert.equal(await installedVersion(site, "@terriblywise/flux"), flux.version);
   const versions = [];
   for (const pkg of ["vite", ...INTEGRATIONS[name]]) {
     versions.push(`${pkg} ${await installedVersion(site, pkg)}`);

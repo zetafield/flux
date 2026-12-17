@@ -1,4 +1,4 @@
-# @zetafield/flux
+# @terriblywise/flux
 
 The native web, powered by Vite.
 
@@ -9,18 +9,18 @@ Write Markdown and HTML. Flux turns them into pages; Vite does the rest.
 Create a new site:
 
 ```bash
-npm create @zetafield/flux
+npm create @terriblywise/flux
 ```
 
 Or add Flux to a Vite project:
 
 ```bash
-npm install --save-dev vite @zetafield/flux
+npm install --save-dev vite @terriblywise/flux
 ```
 
 ```js
 // vite.config.js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -56,7 +56,7 @@ For complete documentation, examples, and guides, visit:
 
 ## Repository
 
-**🐙 [GitHub Repository](https://github.com/zetafield/flux)**
+**🐙 [GitHub Repository](https://github.com/terriblywise/flux)**
 
 ## License
 

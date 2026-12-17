@@ -17,7 +17,7 @@ Output is static files that deploy anywhere: GitHub Pages, Netlify, Vercel, Clou
 Create a new site:
 
 ```bash
-npm create @zetafield/flux
+npm create @terriblywise/flux
 ```
 
 Then start the dev server:
@@ -33,12 +33,12 @@ Open `http://localhost:5173` and start building.
 ### Add Flux to a Vite Project
 
 ```bash
-npm install --save-dev vite @zetafield/flux
+npm install --save-dev vite @terriblywise/flux
 ```
 
 ```js
 // vite.config.js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -50,7 +50,7 @@ Use Vite's own commands: `vite`, `vite build` and `vite preview`.
 
 ## Templates
 
-`npm create @zetafield/flux` offers three starting points:
+`npm create @terriblywise/flux` offers three starting points:
 
 - **Empty**: `package.json`, `vite.config.js` and `.gitignore`
 - **Minimal**: a homepage, an about page and a layout (default)
@@ -109,7 +109,7 @@ Flux's options go in `flux()`. The rest of `vite.config.js` is [Vite's configura
 
 ```js
 import tailwind from "@tailwindcss/vite";
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -153,7 +153,7 @@ Flux leaves these to established tools, and gives them your site. `flux().api.ge
 
 ## Contributing
 
-Found a bug or have an idea? Check out our [GitHub Issues](https://github.com/zetafield/flux/issues).
+Found a bug or have an idea? Check out our [GitHub Issues](https://github.com/terriblywise/flux/issues).
 
 ## License
 

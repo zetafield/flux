@@ -2,6 +2,16 @@
 title: Upgrading
 ---
 
+## Moving to @terriblywise
+
+If your site uses the previous npm scope, remove the old Flux dependency from `package.json` and run `npm install --save-dev @terriblywise/flux`. Update the import in `vite.config.js` and anywhere else you use Flux.
+
+```js
+import { flux } from "@terriblywise/flux";
+```
+
+For a new site, run `npm create @terriblywise/flux`.
+
 ## From 0.7 to 0.8
 
 Flux 0.8 needs Vite 8.4 or a later 8.x version, and Node.js 22.12 or higher. Vite 7 and Node.js 20 are no longer supported. Node.js 20 reached its end of life in April 2026.
@@ -9,7 +19,7 @@ Flux 0.8 needs Vite 8.4 or a later 8.x version, and Node.js 22.12 or higher. Vit
 Upgrade Vite and Flux together:
 
 ```bash
-npm install --save-dev vite@^8.4.0 @zetafield/flux@^0.8.0
+npm install --save-dev vite@^8.4.0 @terriblywise/flux
 ```
 
 Your content, layouts, data and Flux options stay as they are. If your `vite.config.js` has other plugins, check that they support Vite 8. For changes in Vite itself, see [Vite's migration guide](https://vite.dev/guide/migration).
@@ -43,7 +53,7 @@ Flux 0.3 is a [Vite](https://vite.dev) plugin. The `flux` command and `flux.conf
 ### 1. Install Vite and the New Flux
 
 ```bash
-npm install --save-dev vite @zetafield/flux@latest
+npm install --save-dev vite @terriblywise/flux@latest
 ```
 
 ### 2. Update the Scripts
@@ -67,22 +77,21 @@ Flux's options go into `flux()`. Whatever was under the `vite` key moves to the 
 Before, `flux.config.js`:
 
 ```js
-import { defineConfig } from "@zetafield/flux";
 import tailwind from "@tailwindcss/vite";
 
-export default defineConfig({
+export default {
   markdown: { highlight: true },
   vite: {
     plugins: [tailwind()],
   },
-});
+};
 ```
 
 After, `vite.config.js`:
 
 ```js
 import tailwind from "@tailwindcss/vite";
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 export default defineConfig({

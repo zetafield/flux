@@ -7,15 +7,15 @@ Flux is a [Vite](https://vite.dev) plugin. Start a new site with the scaffold to
 ## Create a New Site
 
 ```bash
-npm create @zetafield/flux
+npm create @terriblywise/flux
 ```
 
 Or with other package managers:
 
 ```bash
-pnpm create @zetafield/flux
-yarn create @zetafield/flux
-bun create @zetafield/flux
+pnpm create @terriblywise/flux
+yarn create @terriblywise/flux
+bun create @terriblywise/flux
 ```
 
 You'll be asked for:
@@ -28,8 +28,8 @@ You'll be asked for:
 To skip the questions, pass a directory and `--yes`. Add `--template` to pick a template:
 
 ```bash
-npm create @zetafield/flux my-site -- --yes
-npm create @zetafield/flux my-blog -- --yes --template blog
+npm create @terriblywise/flux my-site -- --yes
+npm create @terriblywise/flux my-blog -- --yes --template blog
 ```
 
 ## Templates
@@ -45,13 +45,13 @@ Flux needs three things: Vite, the plugin, and a page.
 1. Install both packages:
 
    ```bash
-   npm install --save-dev vite @zetafield/flux
+   npm install --save-dev vite @terriblywise/flux
    ```
 
 2. Add the plugin in `vite.config.js`:
 
    ```js
-   import { flux } from "@zetafield/flux";
+   import { flux } from "@terriblywise/flux";
    import { defineConfig } from "vite";
 
    export default defineConfig({

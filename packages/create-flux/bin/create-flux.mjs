@@ -15,7 +15,7 @@ const __dirname = path.dirname(__filename);
 const templatesDir = path.resolve(__dirname, "../templates");
 const TEMPLATES = ["empty", "minimal", "blog"];
 
-// Keep in step with the vite and shiki ranges in @zetafield/flux's peerDependencies.
+// Keep in step with the vite and shiki ranges in @terriblywise/flux's peerDependencies.
 const VITE_VERSION = "^8.4.0";
 const SHIKI_VERSION = "^4.0.0";
 
@@ -192,9 +192,9 @@ async function createTemplateContent(dir, options) {
   // Common package.json creation
   async function createPackageJson() {
     // workspace:* only works in a workspace that has Flux in it, like Flux's own repo.
-    const fluxVersion = (await workspaceHasPackage(dir, "@zetafield/flux"))
+    const fluxVersion = (await workspaceHasPackage(dir, "@terriblywise/flux"))
       ? "workspace:*"
-      : await resolveLatestVersion("@zetafield/flux");
+      : await resolveLatestVersion("@terriblywise/flux");
 
     const pkg = {
       name: options.packageName || toKebabCase(name),
@@ -207,7 +207,7 @@ async function createTemplateContent(dir, options) {
         preview: "vite preview",
       },
       devDependencies: {
-        "@zetafield/flux": fluxVersion,
+        "@terriblywise/flux": fluxVersion,
         ...TEMPLATE_DEV_DEPENDENCIES[template],
         vite: VITE_VERSION,
       },
@@ -427,16 +427,22 @@ cli
 
 cli
   .help((sections) => {
-    sections.push("");
-    sections.push("Examples:");
-    sections.push("  $ npm create @zetafield/flux");
-    sections.push("  $ npm create @zetafield/flux my-site -- --yes");
-    sections.push("  $ npm create @zetafield/flux my-blog -- --yes --template blog");
-    sections.push("  $ pnpm create @zetafield/flux");
-    sections.push("");
-    sections.push("Templates:");
-    sections.push("  empty    Only package.json and vite.config.js - build from scratch");
-    sections.push("  minimal  Homepage with basic layout (default)");
-    sections.push("  blog     Ready for blogging with post layouts");
+    sections.push({
+      title: "Examples",
+      body: [
+        "  $ npm create @terriblywise/flux",
+        "  $ npm create @terriblywise/flux my-site -- --yes",
+        "  $ npm create @terriblywise/flux my-blog -- --yes --template blog",
+        "  $ pnpm create @terriblywise/flux",
+      ].join("\n"),
+    });
+    sections.push({
+      title: "Templates",
+      body: [
+        "  empty    Only package.json and vite.config.js - build from scratch",
+        "  minimal  Homepage with basic layout (default)",
+        "  blog     Ready for blogging with post layouts",
+      ].join("\n"),
+    });
   })
   .parse();

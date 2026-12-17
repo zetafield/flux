@@ -9,7 +9,7 @@ Flux doesn't build feeds, sitemaps or search itself. Established libraries do th
 Keep the Flux plugin in a variable, and ask it for the site with `getSite()`:
 
 ```js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
 
 const site = flux();
@@ -51,7 +51,7 @@ npm install --save-dev feed
 ```
 
 ```js
-import { flux } from "@zetafield/flux";
+import { flux } from "@terriblywise/flux";
 import { Feed } from "feed";
 import { defineConfig } from "vite";
 
