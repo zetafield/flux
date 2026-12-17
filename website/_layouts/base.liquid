@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ page.title | default: data.site.title | default: 'Flux Documentation' }}</title>
+    <link rel="canonical" href="{{ data.site.url }}{{ page.url }}">
     <meta
       name="description"
       content="{{ page.excerpt | default: data.site.description | default: 'Flux - The native web, powered by Vite' | strip_html | truncate: 160 }}"

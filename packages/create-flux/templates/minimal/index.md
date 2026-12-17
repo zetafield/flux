@@ -8,4 +8,4 @@ title: Home
 
 This is your homepage. Edit the `index.md` file to get started.
 
-Documentation: https://flux.zetafield.com
+Documentation: https://flux.terriblywise.com

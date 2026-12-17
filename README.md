@@ -131,7 +131,7 @@ Code highlighting uses [Shiki](https://shiki.style/), which you install only if 
 
 ## Feeds, Sitemaps and Search
 
-Flux leaves these to established tools, and gives them your site. `flux().api.getSite()` returns the pages, collections and data, with each page's rendered content, for libraries such as [feed](https://github.com/jpmonette/feed). [Pagefind](https://pagefind.app/) adds search with no setup. See [Feeds, Sitemaps and Search](https://flux.zetafield.com/recipes).
+Flux leaves these to established tools, and gives them your site. `flux().api.getSite()` returns the pages, collections and data, with each page's rendered content, for libraries such as [feed](https://github.com/jpmonette/feed). [Pagefind](https://pagefind.app/) adds search with no setup. See [Feeds, Sitemaps and Search](https://flux.terriblywise.com/recipes).
 
 ## Deployment
 
@@ -144,16 +144,25 @@ Flux leaves these to established tools, and gives them your site. `flux().api.ge
 
 ## Documentation
 
-- [Installation](https://flux.zetafield.com/installation)
-- [Quick Start](https://flux.zetafield.com/quick-start)
-- [Core Concepts](https://flux.zetafield.com/concepts)
-- [Deploy Your Site](https://flux.zetafield.com/deploy)
-- [Feeds, Sitemaps and Search](https://flux.zetafield.com/recipes)
-- [Upgrading](https://flux.zetafield.com/upgrading)
+- [Installation](https://flux.terriblywise.com/installation)
+- [Quick Start](https://flux.terriblywise.com/quick-start)
+- [Core Concepts](https://flux.terriblywise.com/concepts)
+- [Deploy Your Site](https://flux.terriblywise.com/deploy)
+- [Feeds, Sitemaps and Search](https://flux.terriblywise.com/recipes)
+- [Upgrading](https://flux.terriblywise.com/upgrading)
 
 ## Contributing
 
 Found a bug or have an idea? Check out our [GitHub Issues](https://github.com/terriblywise/flux/issues).
+
+### Documentation site
+
+Run `pnpm install --frozen-lockfile` at the repository root, then `pnpm site:dev` to work on the docs.
+Run `pnpm site:build` to generate the static files in `website/_site`.
+
+Cloudflare Workers Builds connects to `terriblywise/flux` through the Cloudflare GitHub App.
+On pushes to `main`, it runs `pnpm site:build` and then `pnpm site:deploy` from the repository
+root to update [flux.terriblywise.com](https://flux.terriblywise.com). Branch previews are off.
 
 ## License
 
