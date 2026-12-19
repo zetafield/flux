@@ -34,9 +34,17 @@ npm create @terriblywise/flux my-blog -- --yes --template blog
 
 ## Templates
 
-- **Empty**: `package.json`, `vite.config.js` and `.gitignore`. Build from scratch.
+- **Empty**: project files without pages or layouts. Build from scratch.
 - **Minimal**: a homepage, an about page and a layout (default).
 - **Blog**: a homepage, a blog with dated posts, layouts and code highlighting.
+
+## Building with AI
+
+Every starter includes an editable `AGENTS.md` at the site root. Add your own design and content conventions there. If you already have a site, merge the [site guide](https://github.com/terriblywise/flux/blob/main/packages/create-flux/skills/flux/references/site.md) into your instructions. Flux 0.9.2 and earlier treat these files as pages, so add `ignore: ["AGENTS.md", "CLAUDE.md"]` to your Flux options on those versions.
+
+To use the [Flux skill](https://github.com/terriblywise/flux/tree/main/packages/create-flux/skills/flux), copy the entire `flux` folder into your agent's skills directory. Try asking “Use $flux to add a project gallery with one page per project.”
+
+Agents that can read URLs can use the [site guide and index](/llms.txt) or the [full Markdown documentation](/llms-full.txt).
 
 ## Manual Setup
 

@@ -52,9 +52,17 @@ Use Vite's own commands: `vite`, `vite build` and `vite preview`.
 
 `npm create @terriblywise/flux` offers three starting points:
 
-- **Empty**: `package.json`, `vite.config.js` and `.gitignore`
+- **Empty**: project files without pages or layouts
 - **Minimal**: a homepage, an about page and a layout (default)
 - **Blog**: a blog with dated posts, layouts and code highlighting
+
+## Building with AI
+
+Every starter includes an editable [AGENTS.md guide](./packages/create-flux/skills/flux/references/site.md) in the site root. For an existing site, follow the [setup instructions](https://flux.terriblywise.com/installation#building-with-ai) before adding agent files.
+
+To use the [Flux skill](./packages/create-flux/skills/flux), copy the whole `flux` folder, including `references/`, into your agent's skills directory. For example, ask “Use $flux to build a portfolio with a page for each project and a shared project index.”
+
+For tools that read URLs, use the [site guide and documentation index](https://flux.terriblywise.com/llms.txt) or the [full documentation](https://flux.terriblywise.com/llms-full.txt).
 
 ## Project Structure
 
@@ -77,7 +85,7 @@ Use Vite's own commands: `vite`, `vite build` and `vite preview`.
 
 ## How Content Works
 
-Every `.md` and `.html` file becomes a page. Frontmatter holds data about the page:
+Flux turns [Markdown and HTML content](https://flux.terriblywise.com/concepts#file-based-routing) into pages. Frontmatter holds data about the page:
 
 ```markdown
 ---
@@ -159,6 +167,8 @@ Found a bug or have an idea? Check out our [GitHub Issues](https://github.com/te
 
 Run `pnpm install --frozen-lockfile` at the repository root, then `pnpm site:dev` to work on the docs.
 Run `pnpm site:build` to generate the static files in `website/_site`.
+
+Edit [the shared site guide](./packages/create-flux/skills/flux/references/site.md) once for the skill, future starters and both text files. The docs site uses [the navigation](./website/_data/nav.json) to select and order the Markdown pages in the full version.
 
 Cloudflare Workers Builds connects to `terriblywise/flux` through the Cloudflare GitHub App.
 On pushes to `main`, it runs `pnpm site:build` and then `pnpm site:deploy` from the repository

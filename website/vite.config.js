@@ -1,16 +1,17 @@
 import { flux } from "@terriblywise/flux";
 import { defineConfig } from "vite";
+import { llms } from "./llms.mjs";
+
+const site = flux({
+  markdown: {
+    highlight: true,
+    themeLight: "light-plus",
+    themeDark: "tokyo-night",
+  },
+});
 
 export default defineConfig({
-  plugins: [
-    flux({
-      markdown: {
-        highlight: true,
-        themeLight: "light-plus",
-        themeDark: "tokyo-night",
-      },
-    }),
-  ],
+  plugins: [site, llms(site)],
   css: {
     transformer: "lightningcss",
   },

@@ -48,7 +48,7 @@ export async function scanSite(options) {
 /**
  * The pages' files, relative to root with forward slashes, sorted. Leaves
  * out everything that isn't a page: folders starting with _ (layouts,
- * includes, data), node_modules, README.md, the public and output folders,
+ * includes, data), node_modules, root project docs, the public and output folders,
  * the site's own ignore patterns, and drafts unless they're wanted.
  *
  * @param {ScanOptions} options
@@ -61,6 +61,8 @@ export async function discoverPages({ root, publicDir, outDir, drafts = false, i
       "**/node_modules/**",
       "**/_*/**", // _layouts, _includes, _data, ...
       "README.md",
+      "AGENTS.md",
+      "CLAUDE.md",
       ...folderGlob(root, publicDir),
       ...folderGlob(root, outDir),
       ...ignore,

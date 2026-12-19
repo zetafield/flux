@@ -49,13 +49,14 @@ Open `http://localhost:5173` to see your blog. Edit any page, layout or data fil
 │   └── header.liquid               # Included with {% include 'header' %}
 ├── _data/
 │   └── site.json                   # Available as data.site
+├── AGENTS.md                       # Site guide for coding agents
 ├── vite.config.js                  # Vite, with the flux() plugin
 └── package.json
 ```
 
 ## How Content Works
 
-Every `.md` and `.html` file becomes a page, and its path becomes the URL:
+Each [content file](/concepts#file-based-routing) becomes a page, and its path becomes the URL:
 
 ```
 .

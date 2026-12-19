@@ -83,6 +83,10 @@ describe("discovery", () => {
     const root = await site({
       "index.md": "",
       "README.md": "",
+      "AGENTS.md": "",
+      "CLAUDE.md": "",
+      "docs/AGENTS.md": "",
+      "docs/CLAUDE.md": "",
       "docs/README.md": "",
       "_layouts/base.html": "",
       "blog/_partials/card.html": "",
@@ -99,8 +103,14 @@ describe("discovery", () => {
       outDir: path.join(root, "dist"),
       ignore: ["notes/**"],
     });
-    // Only the README at the root is left out.
-    assert.deepEqual(pages, ["docs/README.md", "drafts-folder/kept.md", "index.md"]);
+    // Only the project docs at the root are left out.
+    assert.deepEqual(pages, [
+      "docs/AGENTS.md",
+      "docs/CLAUDE.md",
+      "docs/README.md",
+      "drafts-folder/kept.md",
+      "index.md",
+    ]);
   });
 
   test("public and output folders outside the project change nothing", async () => {

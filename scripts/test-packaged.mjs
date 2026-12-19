@@ -35,6 +35,8 @@ try {
   const flux = await pack("packages/flux", work, ["src/index.mjs", "src/index.d.ts", "README.md"]);
   const createFlux = await pack("packages/create-flux", work, [
     "bin/create-flux.mjs",
+    "skills/flux/SKILL.md",
+    "skills/flux/references/site.md",
     "templates/blog/index.md",
     "README.md",
   ]);

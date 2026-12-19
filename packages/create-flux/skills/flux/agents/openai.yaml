@@ -1,0 +1,4 @@
+interface:
+  display_name: "Flux"
+  short_description: "Build static sites with Flux, Liquid and Vite"
+  default_prompt: "Use $flux to build a portfolio with a homepage and a collection of projects."
