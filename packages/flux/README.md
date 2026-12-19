@@ -54,6 +54,8 @@ For complete documentation, examples, and guides, visit:
 
 **📖 [https://flux.terriblywise.com](https://flux.terriblywise.com)**
 
+For coding agents, see the [Flux skill](https://github.com/terriblywise/flux/tree/main/packages/create-flux/skills/flux), [site guide and index](https://flux.terriblywise.com/llms.txt) and [full documentation](https://flux.terriblywise.com/llms-full.txt).
+
 ## Repository
 
 **🐙 [GitHub Repository](https://github.com/terriblywise/flux)**

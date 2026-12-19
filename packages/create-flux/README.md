@@ -15,6 +15,8 @@ npm create @terriblywise/flux my-blog -- --yes --template blog
 
 Templates: `empty`, `minimal` (default) and `blog`. Each creates a Vite project with the [Flux](https://www.npmjs.com/package/@terriblywise/flux) plugin.
 
+All three include an editable `AGENTS.md` with the same site guide as the [Flux skill](https://github.com/terriblywise/flux/tree/main/packages/create-flux/skills/flux).
+
 Works with npm, pnpm, yarn, and bun.
 
 ## Documentation

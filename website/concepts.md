@@ -18,7 +18,7 @@ Each page is built to an HTML file with the same path: `about.md` becomes `about
 
 These files are not pages:
 
-- `README.md` at the root of the project
+- `README.md`, `AGENTS.md` and `CLAUDE.md` at the Vite root. Files with those names in content folders are still pages.
 - Anything in `public/`, `node_modules/` or the build output (`dist/`)
 - Anything in a folder that starts with `_`, such as `_layouts/` and `_data/`
 - Drafts: files that start with `_`, unless drafts are turned on

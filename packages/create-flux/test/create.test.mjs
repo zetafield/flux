@@ -21,6 +21,10 @@ after(() => fs.rm(workDir, { recursive: true, force: true }));
 async function create(name, args) {
   await fs.mkdir(workDir, { recursive: true });
   await run(process.execPath, [bin, name, "-y", ...args], { cwd: workDir });
+  assert.equal(
+    await fs.readFile(path.join(workDir, name, "AGENTS.md"), "utf8"),
+    await fs.readFile(path.join(here, "../skills/flux/references/site.md"), "utf8"),
+  );
   return path.join(workDir, name);
 }
 
@@ -83,6 +87,7 @@ describe("create-flux", () => {
     assert.equal(await exists(path.join(root, "flux.config.js")), false);
 
     await build({ root, logLevel: "silent" });
+    assert.equal(await exists(path.join(root, "dist/AGENTS.html")), false);
     const html = await fs.readFile(path.join(root, "dist/index.html"), "utf8");
     assert.match(html, /Welcome to minimal-site/);
   });
@@ -99,10 +104,11 @@ describe("create-flux", () => {
     assert.match(post, /class="shiki/);
   });
 
-  test("empty: only package.json, vite.config.js and .gitignore", async () => {
+  test("empty: project files and site instructions without pages", async () => {
     const root = await create("empty-site", ["--template", "empty"]);
     assert.deepEqual((await fs.readdir(root)).sort(), [
       ".gitignore",
+      "AGENTS.md",
       "package.json",
       "vite.config.js",
     ]);

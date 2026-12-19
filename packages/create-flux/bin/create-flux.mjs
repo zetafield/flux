@@ -305,6 +305,10 @@ async function createTemplateContent(dir, options) {
   }
 
   await copyTemplate(template);
+  await fs.copyFile(
+    path.join(__dirname, "../skills/flux/references/site.md"),
+    path.join(dir, "AGENTS.md"),
+  );
   await createPackageJson();
 }
 
@@ -381,7 +385,7 @@ cli
         message: "Choose a starter template:",
         choices: [
           {
-            title: "Empty - Only package.json and vite.config.js, build from scratch",
+            title: "Empty - Start without pages or layouts",
             value: "empty",
           },
           { title: "Minimal - Homepage with basic layout", value: "minimal" },
@@ -439,7 +443,7 @@ cli
     sections.push({
       title: "Templates",
       body: [
-        "  empty    Only package.json and vite.config.js - build from scratch",
+        "  empty    Start without pages or layouts",
         "  minimal  Homepage with basic layout (default)",
         "  blog     Ready for blogging with post layouts",
       ].join("\n"),
