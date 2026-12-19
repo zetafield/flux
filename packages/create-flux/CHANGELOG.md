@@ -1,5 +1,11 @@
 # @terriblywise/create-flux
 
+## 0.4.0
+
+### Minor Changes
+
+- 55075ed: New sites include an editable `AGENTS.md` with the same guide as the official Flux skill. Flux now excludes `AGENTS.md` and `CLAUDE.md` at the Vite root from pages and collections. If you published either file as a page, rename it or move it into a content folder.
+
 ## 0.3.3
 
 ### Patch Changes
